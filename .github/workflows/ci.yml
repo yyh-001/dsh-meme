@@ -26,9 +26,16 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      # 安装开发依赖（esbuild 需要平台可选二进制，此处不带 --omit=optional）
+      - name: 安装开发依赖
+        run: npm install --no-package-lock --no-audit --no-fund --legacy-peer-deps
+
+      - name: 校验 client.js 构建同步
+        run: npm run check:client
+
       # 安装宿主 peer 依赖(与 publish.yml 保持一致)
       - name: 安装宿主 peer 依赖
-        run: npm install --no-save --omit=optional --ignore-scripts @deepseek-ai/dsh-tools@0.2.2-rc.3
+        run: npm install --no-save --no-package-lock --omit=optional --ignore-scripts @deepseek-ai/dsh-tools@0.2.2-rc.3
 
       - name: 跑测试
         run: npm test

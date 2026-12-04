@@ -16,22 +16,42 @@ import assert from 'node:assert/strict'
  * 实时草稿必须走 `useInput` 钩子。读错属性 ⇒ 草稿恒为空 ⇒ 覆盖用户输入。
  */
 
-let stateCells = []
-let passIndex = 0
+let hookStack = []
+let stateCells = new Map()
+let refCells = new Map()
+let effectCells = new Map()
 let pendingEffects = []
 let mockPickerSendOnClick = true
+const allocSlot = () => {
+  const frame = hookStack[hookStack.length - 1]
+  assert.ok(frame, 'hook 只能在组件渲染期间调用')
+  return frame.key + '#' + (frame.i++)
+}
 
 const React = {
   Fragment: Symbol('Fragment'),
+  memo: (fn) => ({ $$typeof: Symbol.for('react.memo'), type: fn }),
   createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat(Infinity) }),
   useState(initial) {
-    const i = passIndex++
-    if (!(i in stateCells)) stateCells[i] = typeof initial === 'function' ? initial() : initial
-    return [stateCells[i], (v) => { stateCells[i] = typeof v === 'function' ? v(stateCells[i]) : v }]
+    const k = allocSlot()
+    if (!stateCells.has(k)) stateCells.set(k, typeof initial === 'function' ? initial() : initial)
+    return [stateCells.get(k), (v) => { stateCells.set(k, typeof v === 'function' ? v(stateCells.get(k)) : v) }]
   },
-  useEffect(fn) { pendingEffects.push(fn) },
-  useLayoutEffect(fn) { pendingEffects.push(fn) },
-  useRef(v) { return { current: v } },
+  useEffect(fn, deps) {
+    const k = allocSlot()
+    const prev = effectCells.get(k)
+    const same = !!(prev && prev.deps && deps && prev.deps.length === deps.length
+      && deps.every((d, i) => Object.is(d, prev.deps[i])))
+    if (same) return
+    effectCells.set(k, { deps: deps ? deps.slice() : null, cleanup: prev ? prev.cleanup : null })
+    pendingEffects.push({ key: k, fn })
+  },
+  useLayoutEffect(fn, deps) { return React.useEffect(fn, deps) },
+  useRef(v) {
+    const k = allocSlot()
+    if (!refCells.has(k)) refCells.set(k, { current: v })
+    return refCells.get(k)
+  },
   useMemo(fn) { return fn() },
   useCallback(fn) { return fn },
   // 真实宿主里这个钩子订阅输入状态;测试里只要返回当前 store 值即可
@@ -96,10 +116,32 @@ const walk = (node, fn) => {
   fn(node)
   for (const kid of node.kids || []) walk(kid, fn)
 }
-const run = (el) => (typeof el.type === 'function' ? el.type(el.props) : el)
+const evalKids = (kids, path) => (kids || []).map((kid, i) => evalTree(kid, path + '/' + i))
+function evalTree(node, path) {
+  if (node == null || typeof node === 'boolean') return node
+  if (typeof node === 'string' || typeof node === 'number') return node
+  if (Array.isArray(node)) return node.map((n, i) => evalTree(n, path + '[' + i + ']'))
+  const fn = typeof node.type === 'function'
+    ? node.type
+    : (node.type && typeof node.type === 'object' && typeof node.type.type === 'function' ? node.type.type : null)
+  if (fn) {
+    hookStack.push({ key: path, i: 0 })
+    let out
+    try { out = fn(node.props) } finally { hookStack.pop() }
+    return evalTree(out, path + '/c')
+  }
+  if (node.type === React.Fragment) return { type: 'fragment', props: node.props || {}, kids: evalKids(node.kids, path) }
+  return { type: node.type, props: node.props || {}, kids: evalKids(node.kids, path) }
+}
+const run = (el) => { hookStack = []; return evalTree(el, 'root') }
 const flush = async () => {
-  for (const fn of pendingEffects.slice()) fn()
-  pendingEffects = []
+  for (const eff of pendingEffects.splice(0)) {
+    const cell = effectCells.get(eff.key) || {}
+    if (typeof cell.cleanup === 'function') cell.cleanup()
+    const cleanup = eff.fn()
+    cell.cleanup = typeof cleanup === 'function' ? cleanup : null
+    effectCells.set(eff.key, cell)
+  }
   await new Promise((ok) => setTimeout(ok, 0))
   await new Promise((ok) => setTimeout(ok, 0))
 }
@@ -112,8 +154,10 @@ const flush = async () => {
  */
 const openPicker = async (useInput, extra = {}, sendOnClick = false) => {
   mockPickerSendOnClick = sendOnClick
-  stateCells = []
-  passIndex = 0
+  hookStack = []
+  stateCells = new Map()
+  refCells = new Map()
+  effectCells = new Map()
   pendingEffects = []
   const calls = []
   const inputActions = {
@@ -132,7 +176,6 @@ const openPicker = async (useInput, extra = {}, sendOnClick = false) => {
   // 面板默认是关的（MemeBoard 在 !open 时直接 return null）⇒ 先点触发按钮打开它
   const trigger = find('conversation.input.left')
   assert.ok(trigger, '应注册 conversation.input.left')
-  passIndex = 0
   const buttonTree = run(trigger.render({ useInput }))
   let button = null
   walk(buttonTree, (n) => { if (!button && n.props && typeof n.props.onClick === 'function') button = n })
@@ -143,10 +186,8 @@ const openPicker = async (useInput, extra = {}, sendOnClick = false) => {
   const overlay = find('conversation.input.overlay')
   assert.ok(overlay, '应注册 conversation.input.overlay')
   const props = { inputActions, useInput }
-  passIndex = 0
   run(overlay.render(props))
   await flush()
-  passIndex = 0
   const board = run(overlay.render(props))
 
   let cell = null

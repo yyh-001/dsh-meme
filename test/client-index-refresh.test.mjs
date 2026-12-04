@@ -197,10 +197,20 @@ test('打开真实发图组件时同步最新数据,变更前的面板请求不�
   const button = trigger.render()
   button.type(button.props).props.onClick({ preventDefault() {}, stopPropagation() {} })
   const overlay = slots.registered.find((r) => r.meta.name === 'conversation.input.overlay')
+  const expand = (node) => {
+    if (!node || typeof node !== 'object') return node
+    if (Array.isArray(node)) return node.map(expand)
+    const fn = typeof node.type === 'function'
+      ? node.type
+      : (node.type && typeof node.type === 'object' && typeof node.type.type === 'function' ? node.type.type : null)
+    if (fn) return expand(fn(node.props))
+    if (Array.isArray(node.kids)) node.kids.forEach(expand)
+    return node
+  }
   const open = () => {
     stateCells = []; passIndex = 0; effects = []
     const el = overlay.render({ inputActions: {}, useInput: (s) => s({ draft: '' }) })
-    el.type(el.props)
+    expand(el)
     for (const effect of effects) { const cleanup = effect(); if (cleanup) disposers.push(cleanup) }
   }
   rows = [oldRow, row('external', newRow.caption)]

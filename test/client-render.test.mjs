@@ -10,20 +10,40 @@ import assert from 'node:assert/strict'
  * 表现就是设置页整页空白——出过一次(在 cards 里引用了后面才声明的 curPack)。
  */
 
-// ---- 极简 React:useState 的值存在共享 cell 里,好让第二次渲染看到 effect 写入的数据 ----
-let stateCells = []
-let passIndex = 0
+// ---- 极简 React:hook 值按「组件路径 + 调用序号」存,函数组件递归展开时也能保持稳定 ----
+let hookStack = []
+let stateCells = new Map()
+let refCells = new Map()
+let effectCells = new Map()
 let pendingEffects = []
+const allocSlot = () => {
+  const frame = hookStack[hookStack.length - 1]
+  assert.ok(frame, 'hook 只能在组件渲染期间调用')
+  return frame.key + '#' + (frame.i++)
+}
 const React = {
   Fragment: Symbol('Fragment'),
+  memo: (fn) => ({ $$typeof: Symbol.for('react.memo'), type: fn }),
   createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat(Infinity) }),
   useState(initial) {
-    const i = passIndex++
-    if (!(i in stateCells)) stateCells[i] = typeof initial === 'function' ? initial() : initial
-    return [stateCells[i], (v) => { stateCells[i] = typeof v === 'function' ? v(stateCells[i]) : v }]
+    const k = allocSlot()
+    if (!stateCells.has(k)) stateCells.set(k, typeof initial === 'function' ? initial() : initial)
+    return [stateCells.get(k), (v) => { stateCells.set(k, typeof v === 'function' ? v(stateCells.get(k)) : v) }]
   },
-  useEffect(fn) { pendingEffects.push(fn) },
-  useRef(v) { return { current: v } },
+  useEffect(fn, deps) {
+    const k = allocSlot()
+    const prev = effectCells.get(k)
+    const same = !!(prev && prev.deps && deps && prev.deps.length === deps.length
+      && deps.every((d, i) => Object.is(d, prev.deps[i])))
+    if (same) return
+    effectCells.set(k, { deps: deps ? deps.slice() : null, cleanup: prev ? prev.cleanup : null })
+    pendingEffects.push({ key: k, fn })
+  },
+  useRef(v) {
+    const k = allocSlot()
+    if (!refCells.has(k)) refCells.set(k, { current: v })
+    return refCells.get(k)
+  },
   useMemo(fn) { return fn() },
   useCallback(fn) { return fn },
   useSyncExternalStore(_subscribe, get) { return get() },
@@ -127,17 +147,36 @@ assert.ok(panel, '应注册 settings.section')
 const bundleConfig = slots.registered.find((r) => r.meta.name === 'plugins.bundle.config' && r.meta.key === 'dsh-meme')
 assert.ok(bundleConfig, '插件详情页也应注册表情包面板(plugins.bundle.config)')
 
-// 注册出去的是 () => createElement(MemePanel, {ctx});真 React 会去调这个函数组件,
-// 这里照做,好让组件的函数体真的被执行(TDZ 之类的崩溃就发生在那里面)
+// 递归展开函数组件与 React.memo 组件，拿到最终元素树
+const evalKids = (kids, path) => (kids || []).map((kid, i) => evalTree(kid, path + '/' + i))
+function evalTree(node, path) {
+  if (node == null || typeof node === 'boolean') return node
+  if (typeof node === 'string' || typeof node === 'number') return node
+  if (Array.isArray(node)) return node.map((n, i) => evalTree(n, path + '[' + i + ']'))
+  const fn = typeof node.type === 'function'
+    ? node.type
+    : (node.type && typeof node.type === 'object' && typeof node.type.type === 'function' ? node.type.type : null)
+  if (fn) {
+    hookStack.push({ key: path, i: 0 })
+    let out
+    try { out = fn(node.props) } finally { hookStack.pop() }
+    return evalTree(out, path + '/c')
+  }
+  if (node.type === React.Fragment) return { type: 'fragment', props: node.props || {}, kids: evalKids(node.kids, path) }
+  return { type: node.type, props: node.props || {}, kids: evalKids(node.kids, path) }
+}
 const render = () => {
-  passIndex = 0
-  pendingEffects = []
-  const el = panel.render({ ctx: {} })
-  return typeof el.type === 'function' ? el.type(el.props) : el
+  hookStack = []
+  return evalTree(panel.render({ ctx: {} }), 'root')
 }
 const flush = async () => {
-  for (const fn of pendingEffects.slice()) fn()
-  pendingEffects = []
+  for (const eff of pendingEffects.splice(0)) {
+    const cell = effectCells.get(eff.key) || {}
+    if (typeof cell.cleanup === 'function') cell.cleanup()
+    const cleanup = eff.fn()
+    cell.cleanup = typeof cleanup === 'function' ? cleanup : null
+    effectCells.set(eff.key, cell)
+  }
   await new Promise((ok) => setTimeout(ok, 0))
   await new Promise((ok) => setTimeout(ok, 0))
 }

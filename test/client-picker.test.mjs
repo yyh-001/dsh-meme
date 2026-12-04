@@ -14,20 +14,40 @@ import assert from 'node:assert/strict'
  * 渲染,断言 chip 上的计数、搜索后的张数、清空按钮。
  */
 
-let stateCells = []
-let passIndex = 0
+let hookStack = []
+let stateCells = new Map()
+let refCells = new Map()
+let effectCells = new Map()
 let pendingEffects = []
+const allocSlot = () => {
+  const frame = hookStack[hookStack.length - 1]
+  assert.ok(frame, 'hook 只能在组件渲染期间调用')
+  return frame.key + '#' + (frame.i++)
+}
 
 const React = {
   Fragment: Symbol('Fragment'),
+  memo: (fn) => ({ $$typeof: Symbol.for('react.memo'), type: fn }),
   createElement: (type, props, ...kids) => ({ type, props: props || {}, kids: kids.flat(Infinity) }),
   useState(initial) {
-    const i = passIndex++
-    if (!(i in stateCells)) stateCells[i] = typeof initial === 'function' ? initial() : initial
-    return [stateCells[i], (v) => { stateCells[i] = typeof v === 'function' ? v(stateCells[i]) : v }]
+    const k = allocSlot()
+    if (!stateCells.has(k)) stateCells.set(k, typeof initial === 'function' ? initial() : initial)
+    return [stateCells.get(k), (v) => { stateCells.set(k, typeof v === 'function' ? v(stateCells.get(k)) : v) }]
   },
-  useEffect(fn) { pendingEffects.push(fn) },
-  useRef(v) { return { current: v } },
+  useEffect(fn, deps) {
+    const k = allocSlot()
+    const prev = effectCells.get(k)
+    const same = !!(prev && prev.deps && deps && prev.deps.length === deps.length
+      && deps.every((d, i) => Object.is(d, prev.deps[i])))
+    if (same) return
+    effectCells.set(k, { deps: deps ? deps.slice() : null, cleanup: prev ? prev.cleanup : null })
+    pendingEffects.push({ key: k, fn })
+  },
+  useRef(v) {
+    const k = allocSlot()
+    if (!refCells.has(k)) refCells.set(k, { current: v })
+    return refCells.get(k)
+  },
   useMemo(fn) { return fn() },
   useCallback(fn) { return fn },
   useSyncExternalStore(_subscribe, get) { return get() },
@@ -381,10 +401,32 @@ const textOf = (node) => {
   walk(node, (n) => { for (const kid of n.kids || []) if (typeof kid === 'string' || typeof kid === 'number') out += kid + ' ' })
   return out.replace(/\s+/g, ' ').trim()
 }
-const run = (el) => (typeof el.type === 'function' ? el.type(el.props) : el)
+const evalKids = (kids, path) => (kids || []).map((kid, i) => evalTree(kid, path + '/' + i))
+function evalTree(node, path) {
+  if (node == null || typeof node === 'boolean') return node
+  if (typeof node === 'string' || typeof node === 'number') return node
+  if (Array.isArray(node)) return node.map((n, i) => evalTree(n, path + '[' + i + ']'))
+  const fn = typeof node.type === 'function'
+    ? node.type
+    : (node.type && typeof node.type === 'object' && typeof node.type.type === 'function' ? node.type.type : null)
+  if (fn) {
+    hookStack.push({ key: path, i: 0 })
+    let out
+    try { out = fn(node.props) } finally { hookStack.pop() }
+    return evalTree(out, path + '/c')
+  }
+  if (node.type === React.Fragment) return { type: 'fragment', props: node.props || {}, kids: evalKids(node.kids, path) }
+  return { type: node.type, props: node.props || {}, kids: evalKids(node.kids, path) }
+}
+const run = (el) => { hookStack = []; return evalTree(el, 'root') }
 const flush = async () => {
-  for (const fn of pendingEffects.slice()) fn()
-  pendingEffects = []
+  for (const eff of pendingEffects.splice(0)) {
+    const cell = effectCells.get(eff.key) || {}
+    if (typeof cell.cleanup === 'function') cell.cleanup()
+    const cleanup = eff.fn()
+    cell.cleanup = typeof cleanup === 'function' ? cleanup : null
+    effectCells.set(eff.key, cell)
+  }
   await new Promise((ok) => setTimeout(ok, 0))
   await new Promise((ok) => setTimeout(ok, 0))
 }
@@ -415,8 +457,10 @@ const openBoard = async ({ sendOnClick = true, attach = true, omitAttachField = 
   mockPickerSendOnClick = sendOnClick
   mockPickerAttachImage = attach
   mockOmitPickerAttach = omitAttachField
-  stateCells = []
-  passIndex = 0
+  hookStack = []
+  stateCells = new Map()
+  refCells = new Map()
+  effectCells = new Map()
   pendingEffects = []
   const calls = []
   const inputActions = {
@@ -441,17 +485,15 @@ const openBoard = async ({ sendOnClick = true, attach = true, omitAttachField = 
   }
 
   const trigger = find('conversation.input.left')
-  passIndex = 0
   const buttonTree = run(trigger.render(props))
   let button = null
   walk(buttonTree, (n) => { if (!button && n.props && typeof n.props.onClick === 'function') button = n })
   button.props.onClick({ preventDefault() {}, stopPropagation() {} })
 
   const overlay = find('conversation.input.overlay')
-  passIndex = 0
   run(overlay.render(props))
   await flush()
-  const repaint = () => { passIndex = 0; return run(overlay.render(props)) }
+  const repaint = () => run(overlay.render(props))
   return { board: repaint(), repaint, calls }
 }
 
