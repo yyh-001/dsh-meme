@@ -871,6 +871,15 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
    * 绝对路径。没配置/失败时调用方按原图路径兜底。
    */
   const prepareSendPath = typeof options.prepareSendPath === 'function' ? options.prepareSendPath : null
+  /**
+   * 远程/通用客户端渲染时把图挂成工具结果图片:宿主注入的回调,收到磁盘绝对路径,
+   * 返回可渲染的附件引用({ attachmentId, mediaType, bytes, width, height, name })或 null。
+   * 存在即代表这台机器能把图放进 tool/result 的 image 块(本机 Web 卡片与 Remote
+   * 客户端都能显示),是「没有前端装饰器」时的唯一投递路径。
+   */
+  const toolImageOf = typeof options.toolImageOf === 'function' ? options.toolImageOf : null
+  /** 这条回复会不会由「装了本插件的本机 Web 页面」以外的东西渲染(Remote 客户端等) */
+  const remoteRenderOf = typeof options.remoteRenderOf === 'function' ? options.remoteRenderOf : null
   /** 运行时的发送方式设置(auto/text/image):每次执行读一次,设置改了下一条消息就生效 */
   const sendModeOf = typeof options.sendMode === 'function' ? options.sendMode : () => 'auto'
   /** 发图概率:index.js 注入的每轮抽签回调;null = 没有这项设置 */
@@ -908,7 +917,7 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       description: '本次返回几张候选(1-20,默认 8)。拿不准就多抽点;不满意再 search 换一批。',
     },
   }
-  if (!webMode) {
+  if (!webMode || toolImageOf) {
     parameters.action = {
       type: 'string',
       enum: ['search', 'send'],
@@ -927,15 +936,35 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
             ? '发送方式看工具结果末尾的说明:Web 聊天把 [表情: 描述] 原样写进回复(描述抄候选原文,不要带网址;标记里的冒号用半角 :);IM/QQ 渠道把候选 path 传给对应的原生图片投递工具(dsh-im 为 dsh_im_return_file,OneBot 为 qq_send_image),不要写 [表情: ...] 标记。'
             : '发送方式看工具结果末尾的说明:Web 聊天把 [表情: 描述] 原样写进回复(描述必须抄候选原文,不要带网址;标记里的冒号用半角 :);如果结果说明要求用原生图片投递工具(IM/QQ 渠道),把候选 path 原样传给该工具,不要写 [表情: ...] 标记。')
         : '两步:search 看候选,再用 send + path 发出。') +
+      (toolImageOf ? '远程客户端渲染时没有前端配图器:[表情: 描述] 在那边只会显示成一行文字,所以工具结果可能要求你改用 send + path,图会随工具结果直接送达。' : '') +
       '发送方式以设置里的「发送方式」下拉框为准(自动/纯文字/图片),每次结果末尾的「发图」说明会告诉你怎么发。' +
       '气氛对了就主动发;发完短接,让图自己说话。',
     parameters,
     output: {
       schema: { type: 'json' },
-      render: (_args, value) => [{ type: 'text', text: value.message }],
+      // 远程/通用客户端没有前端配图器:图片以 image 块挂在工具结果里(send 分支返回
+      // value.image = 宿主附件引用)。本机 Web 卡片同样按这个块显示,ds-harness-remote
+      // 也会把 tool/result 里的图片转成对端的 image 引用。
+      render: (_args, value) => {
+        const content = [{ type: 'text', text: String(value && value.message != null ? value.message : '') }]
+        const image = value && value.image
+        if (image && image.attachmentId) {
+          content.push({
+            type: 'image',
+            attachment: {
+              attachmentId: image.attachmentId,
+              mediaType: image.mediaType,
+              bytes: image.bytes,
+              width: image.width,
+              height: image.height,
+              ...(image.name === undefined ? {} : { name: image.name }),
+            },
+          })
+        }
+        return content
+      },
     },
     async execute(args, exec) {
-      const action = webMode ? 'search' : (args.action === 'send' ? 'send' : 'search')
       const query = typeof args.query === 'string' ? args.query.trim() : ''
       const tag = typeof args.tag === 'string' ? args.tag.trim().toLowerCase() : ''
       const path = typeof args.path === 'string' ? args.path.trim() : ''
@@ -943,6 +972,16 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       const sendMode = normalizeSendMode(sendModeOf())
       const textMode = sendMode === 'text'
       const imageMode = sendMode === 'image'
+      /**
+       * 远程渲染(Remote 客户端/其它非本机 Web 页面):[表情: 描述] 在那边没有配图器,
+       * 只会显示成一行方括号文字,所以改成「两步」——search 拿候选,再把 path 交给
+       * send,由工具结果的 image 块把图送到对话里。
+       */
+      let remoteDelivery = false
+      if (!textMode && !sendImage && toolImageOf && remoteRenderOf) {
+        try { remoteDelivery = remoteRenderOf() === true } catch { remoteDelivery = false }
+      }
+      const action = (webMode && !remoteDelivery) ? 'search' : (args.action === 'send' ? 'send' : 'search')
       // 发图概率只约束「自动」模式下的主动发图;纯文字本来就不发,图片模式要求每次真发。
       const chanceBlocked = !textMode && !imageMode && chanceBlockedFor(exec?.agent?.session)
 
@@ -973,6 +1012,32 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
             return { ok: false, message: '发送失败: ' + (error instanceof Error ? error.message : String(error)) }
           }
         }
+        if (remoteDelivery) {
+          let image = null
+          try { image = await toolImageOf(absolute) } catch { image = null }
+          if (image) {
+            // 图随工具结果进对话(image 块):装饰器用不上的客户端(Remote/手机)也能显示
+            return {
+              ok: true,
+              mode: 'image',
+              path,
+              image,
+              message: '表情包已经作为图片随这次工具结果发给用户了(附件形式,不依赖 [表情: 描述] 配图)。' +
+                '回复正文只写普通文字:不要写 [表情: ...] 或 [任何描述] 方括号标记、不要贴本地路径、不要写 markdown 图片;一两句接梗即可。',
+            }
+          }
+          return {
+            ok: false,
+            message: '这张图没能转成附件(宿主附件服务不可用,或图片格式/大小不合规):这一轮改用文字接梗。' +
+              '当前回复由远程客户端渲染,不要写 [表情: ...] 标记——它在那一边不会变成图片。',
+          }
+        }
+        if (webMode) {
+          return {
+            ok: false,
+            message: '当前是本机 Web 聊天,不需要 send:把候选的 [表情: 描述] 原样写进回复即可,前端会配图。',
+          }
+        }
         return { ok: false, message: '没有可用发送通道: ' + absolute }
       }
 
@@ -982,6 +1047,8 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       const imChannel = !sendImage && imChannelOf ? imChannelOf(exec?.agent?.session) : null
       // 纯文字模式:Web/IM 都不发图;候选不带路径,免得模型顺手把 path 交给投递工具
       const imMode = !textMode && !sendImage && !!imChannel
+      // 远程渲染:和 IM 一样走「两步」,但投递由工具结果的 image 块完成,不经外部工具
+      const remoteMode = remoteDelivery && !imMode
       const imLabel = imMode ? (IM_CHANNEL_LABELS[imChannel] || 'IM') : ''
       /** IM 渠道各自的原生图片投递工具:OneBot 走 qq_send_image,其余走 dsh_im_return_file */
       const delivery = imMode ? deliveryToolOf(imChannel) : null
@@ -1016,7 +1083,8 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         if (textMode) return (i + 1) + '. 描述=' + caption + ' | 分类=' + m.tag
         // IM 模式不要用 "[tag] caption" 的方括号样式:模型会照着把方括号抄进回复,
         // 而 IM 客户端只把方括号里的文字显示出来(用户看到的是 [无语死鱼脸] 之类)。
-        if (imMode) return (i + 1) + '. path=' + sendable + ' | 分类=' + m.tag + ' | 描述=' + caption
+        // 远程渲染同理:那边没有配图器,候选也只给 path + 描述。
+        if (imMode || remoteMode) return (i + 1) + '. path=' + sendable + ' | 分类=' + m.tag + ' | 描述=' + caption
         return webMode
           ? (i + 1) + '. [表情: ' + caption + ']'
           : (i + 1) + '. path=' + absolutePathOf(m) + ' | [' + m.tag + '] ' + caption
@@ -1030,7 +1098,7 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         // 开了 QQ 缩图时,IM 的 path 和 Web 的 absPath 都是缩好的发送副本。
         const sendable = (i) => paths[i] || absolutePathOf(rows[i])
         if (textMode) return rows.map((m) => ({ tag: m.tag, caption: captionOf(m), library: libraryOf(m) }))
-        if (imMode) return rows.map((m, i) => ({ path: sendable(i), tag: m.tag, caption: captionOf(m), library: libraryOf(m) }))
+        if (imMode || remoteMode) return rows.map((m, i) => ({ path: sendable(i), tag: m.tag, caption: captionOf(m), library: libraryOf(m) }))
         // path 给磁盘绝对路径(issue #59):外部 read_image 等通用文件工具可直接用;
         // 旧的包前缀/相对格式仍被 meme_update/send 的解析器接受。absPath 是真正要投递的
         // 副本(开了 QQ 缩图时可能是 .send-cache 里的文件),两件事不要混。
@@ -1047,7 +1115,11 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         ? '发图:当前发送方式是「纯文字」,不发图片——不要写 [表情: ...] 或 [任何描述] 这类方括号标记,不要调用任何图片投递工具,也不要把图片路径贴进回复;把下面某一行「描述=」的原文用进你的文字回复里,接梗/吐槽/卖萌即可。'
         : chanceNote +
           (imageMode ? '当前发送方式是「图片」:挑好图就必须真的发出去,不能只写文字描述。' : '') +
-          (imMode
+          (remoteMode
+            ? (chanceBlocked ? '发图:只在用户明确要图时,' : '发图:') +
+              '把挑中的那一行 path 原样传给 send_meme(action="send", path=...):图会作为附件随工具结果直接送到对话里,Remote/手机客户端也看得见。' +
+              '回复正文只写普通文字:不要写 [表情: ...] 或 [任何描述] 这类方括号标记(当前回复由远程客户端渲染,标记不会变成图片),不要贴本地路径、不要写 markdown 图片,也不用解释投递过程。'
+            : imMode
             ? (chanceBlocked ? '发图:只在用户明确要图时,把挑中的那一行 path 原样传给 ' : '发图:把挑中的那一行 path 原样传给 ') +
               delivery.name + '(' + delivery.param + '=...)' +
               '——它会作为 ' + imLabel +
@@ -1065,7 +1137,7 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       if (query) {
         const found = memes.search(query, limit, tag)
         if (found.memes.length > 0) {
-          const paths = await preparePaths(found.memes, imMode ? 'im' : (webMode ? 'web' : 'direct'), imChannel)
+          const paths = await preparePaths(found.memes, (imMode || remoteMode) ? 'im' : (webMode ? 'web' : 'direct'), imChannel)
           return {
             ok: true,
             mode: 'keyword',
@@ -1097,7 +1169,7 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
           message: reason || (keywordMiss + '情绪「' + mood + '」下也没有图。换一个: ' + tagHint()),
         }
       }
-      const paths = await preparePaths(candidates, imMode ? 'im' : (webMode ? 'web' : 'direct'), imChannel)
+      const paths = await preparePaths(candidates, (imMode || remoteMode) ? 'im' : (webMode ? 'web' : 'direct'), imChannel)
       return {
         ok: true,
         mode: 'mood',

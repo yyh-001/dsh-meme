@@ -741,6 +741,64 @@ export function apply(ctx, config) {
     return onebotSessionOf(session) ? 'onebot' : null
   }
 
+  // ---- 远程渲染(Remote 客户端):标记没人配图,改成「工具出图」 ----
+  // [表情: 描述] 只有本机 Web 页面里的 client.js 会配图:它靠本插件的
+  // /dsh-memes-api 索引 + /dsh-memes/<pack>/<file> 取图。Remote 客户端(手机/另一台
+  // 机器经 ds-harness-remote 连进来)是另一套前端——没有这个装饰器,那些路由也不在
+  // 它的 origin 上,标记到了那边就是一行裸露的方括号文字。
+  //
+  // 判据:ds-harness-remote 的 host 侧服务(dshRemote)ConnectedClients 里有已连接
+  // 的对端。patch 配置 remoteImage 可强制:off = 永远按本机 Web 处理(旧行为),
+  // on = 永远走工具出图,auto(默认)= 看有没有 Remote 对端连着。
+  const REMOTE_IMAGE_MODE = String(config?.remoteImage || 'auto').trim().toLowerCase()
+  const remotePeerCount = () => {
+    const service = ctx.get && ctx.get('dshRemote')
+    if (service === undefined || service === null) return 0
+    for (const name of ['listConnectedClients', 'connectedClients', 'listClients']) {
+      try {
+        const fn = service[name]
+        if (typeof fn !== 'function') continue
+        const value = fn.call(service)
+        if (Array.isArray(value)) return value.length
+        if (value && typeof value === 'object' && Array.isArray(value.clients)) return value.clients.length
+      } catch { /* 形态不合预期:继续试下一个 */ }
+    }
+    return 0
+  }
+  /** 这条回复是不是由「没有本机配图器」的客户端渲染(Remote 对端/手机) */
+  const remoteRenderLikely = () => {
+    if (REMOTE_IMAGE_MODE === 'on') return true
+    if (REMOTE_IMAGE_MODE === 'off') return false
+    try { return remotePeerCount() > 0 } catch { return false }
+  }
+  /**
+   * 把图库里的图存成宿主附件,返回 image 块的引用(本机 Web 卡片与 Remote 对端都按
+   * 这个块显示)。附件服务不在、格式不认识或宿主限额拒绝时返回 null,调用方退回文字。
+   */
+  const IMAGE_MEDIA_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
+  const toolImageOf = async (absPath) => {
+    const attachments = ctx.get && ctx.get('attachments')
+    if (!attachments || typeof attachments.saveImage !== 'function') return null
+    const ext = String(absPath || '').split('.').pop().toLowerCase()
+    const mediaType = IMAGE_MEDIA_TYPES[ext]
+    if (!mediaType) return null
+    try {
+      const data = readFileSync(absPath)
+      const ref = await attachments.saveImage({ data, mediaType, name: basename(absPath) })
+      return {
+        attachmentId: ref.attachmentId,
+        mediaType: ref.mediaType,
+        bytes: ref.bytes,
+        width: ref.width,
+        height: ref.height,
+        ...(ref.name === undefined ? {} : { name: ref.name }),
+      }
+    } catch (error) {
+      console.log('[dsh-expression] 表情包转附件失败,退回文字:', error instanceof Error ? error.message : String(error))
+      return null
+    }
+  }
+
   // ---- OneBot(dsh-qq-onebot)投递配置 ----
   // 差别只在投递工具:OneBot 没有 dsh-im 服务,图片要交给 qq_send_image。
   const onebotDelivery = String(config?.onebotDelivery || 'auto').trim().toLowerCase() // off | auto
@@ -844,6 +902,29 @@ export function apply(ctx, config) {
   const TEXT_MODE_RULE = '发送方式设置为「纯文字」:不要发图片。不要写 [表情: …] 或 [任何描述] 这类方括号标记,不要调用任何图片投递工具,也不要把图片路径贴进回复;想斗图就用文字接梗、吐槽、卖萌。可以用 send_meme 查候选拿描述,但不要真的把图发出去。'
   /** 图片模式:在自动行为上强调「必须真发图」,不允许只描述 */
   const IMAGE_MODE_RULE = '发送方式设置为「图片」:每次用 send_meme 挑好图后都必须把图片真的发出去——Web 聊天把 [表情: 描述] 原样写进回复;IM/QQ 聊天按 send_meme 结果末尾的说明,把候选路径交给对应的图片投递工具。不能只写文字描述、不发图。'
+  /**
+   * 远程渲染(Remote 客户端/手机)的两条规矩:[表情: 描述] 在那边没有配图器,
+   * 图必须靠 send_meme(action="send", path=…) 的 image 块送到对话里。
+   */
+  const REMOTE_NO_MARKER_RULE = '回复正文只写普通文字:不要写 [表情: …] 或 [任何描述] 这类方括号标记(当前回复由远程客户端渲染,它没有本机的配图器,标记只会显示成一行文字),不要贴本地路径,不要写 markdown 图片。'
+  const REMOTE_TOOL_IMAGE_RULE = '当前回复由远程客户端(手机/另一台设备上的 DSH 客户端)渲染,它没有本机的 [表情: 描述] 配图器:\n' +
+    '- 发图走两步:先 send_meme 拿候选(每行带 path),再把挑中的那一行 path 原样传给 send_meme(action="send", path=…);图会作为附件随工具结果直接送到对话里,对端也看得见;\n' +
+    '- ' + REMOTE_NO_MARKER_RULE + '\n' +
+    '- 不用等用户开口授权:气氛合适就先 send_meme → send 主动发;对方说正事时克制。'
+  const REMOTE_IMAGE_MODE_RULE = '发送方式设置为「图片」:每次挑好图都必须真的发出去——把挑中的 path 传给 send_meme(action="send", path=…),图会随工具结果作为附件送出。不能只写文字描述,也不要用 [表情: …] 标记。'
+  const remoteCompanionPrompt = (gear) => {
+    const lead = gear === 'off'
+      ? '斗图规则:不主动发表情包,只回文字;只有用户明确要求发表情/发图/斗图时才发。\n'
+      : gear === 'active'
+        ? '斗图规则:活跃模式,大部分合适的回合都主动发一张表情包,只有对方在说正事时克制。\n'
+        : gear === 'always'
+          ? '斗图规则:每轮都必须主动发一张表情包,只有 send_meme 报错或没有任何候选时才只回文字。\n'
+          : '斗图规则:氛围合适就主动发一张表情包,不用等用户开口;对方说正事时克制。\n'
+    return lead +
+      '- 发图走两步:先调 send_meme 拿候选(每行带 path),再把挑中的那一行 path 原样传给 send_meme(action="send", path=…);\n' +
+      '- ' + REMOTE_NO_MARKER_RULE + '\n' +
+      '- 发完简短,让图自己说话,不啰嗦不复述。'
+  }
   const memeRoot = resolveActiveRoot(readSettings(), config?.memeRoot)
   let memes = null
   try {
@@ -869,6 +950,8 @@ export function apply(ctx, config) {
     const sendMode = normalizeSendMode(settingsNow.sendMode)
     const channel = imChannelOf(context?.agent?.session)
     const custom = settingsNow.companionPrompt
+    // 远程渲染:没有本机配图器,标记发出去只会变成一行文字,改用工具出图
+    const remoteRender = remoteRenderLikely()
     // 三档只在「自动」发送方式下有区别;纯文字/图片模式的语义是确定的
     const gear = sendMode === 'auto' ? sendGearOf() : 'auto'
     let text
@@ -876,8 +959,9 @@ export function apply(ctx, config) {
       // 用户自定义提示词永远保留原文,只在末尾追加当前模式/渠道/档位的规则
       text = custom
       if (sendMode === 'text') text += '\n\n' + TEXT_MODE_RULE
+      else if (remoteRender) text += '\n\n' + REMOTE_TOOL_IMAGE_RULE
       else if (channel) text += '\n\n' + imCompanionRules(channel)
-      if (sendMode === 'image') text += '\n\n' + IMAGE_MODE_RULE
+      if (sendMode === 'image') text += '\n\n' + (remoteRender ? REMOTE_IMAGE_MODE_RULE : IMAGE_MODE_RULE)
       else if (gear === 'off') text += '\n\n' + GEAR_OFF_RULE
       else if (gear === 'active') text += '\n\n' + GEAR_ACTIVE_RULE
       else if (gear === 'always') text += '\n\n' + GEAR_ALWAYS_RULE
@@ -885,7 +969,12 @@ export function apply(ctx, config) {
       // 纯文字:默认提示词里的发图指令全部压掉(仍保留斗图语气),也不追加 IM 投递规则
       text = DEFAULT_COMPANION_PROMPT + '\n\n' + TEXT_MODE_RULE
     } else if (sendMode === 'image') {
-      text = (channel ? imCompanionPrompt(channel) : DEFAULT_COMPANION_PROMPT) + '\n\n' + IMAGE_MODE_RULE
+      text = remoteRender
+        ? remoteCompanionPrompt(gear) + '\n\n' + REMOTE_IMAGE_MODE_RULE
+        : (channel ? imCompanionPrompt(channel) : DEFAULT_COMPANION_PROMPT) + '\n\n' + IMAGE_MODE_RULE
+    } else if (remoteRender) {
+      // 远程渲染:整段换成工具出图的写法,不能再教模型写 [表情: 描述]
+      text = remoteCompanionPrompt(gear)
     } else {
       // 三档各一套提示词;IM 会话在 gearPrompt 里换成 IM 投递写法
       text = gearPrompt(gear, channel)
@@ -1284,6 +1373,9 @@ export function apply(ctx, config) {
     sendMode: sendModeOf,
     proactiveGate: proactiveGateOf,
     prepareSendPath,
+    // 远程客户端渲染时把图挂成工具结果图片(附件引用),不走 [表情: 描述] 配图
+    toolImageOf,
+    remoteRenderOf: remoteRenderLikely,
     // 渠道 → 原生图片投递工具;OneBot 走 qq_send_image,其余走 dsh_im_return_file
     deliveryToolOf: deliveryOf,
     // 跨启用图库的真实分类统计:send_meme 没命中时给模型有用的换词建议(issue #53)
@@ -1296,7 +1388,7 @@ export function apply(ctx, config) {
   if (sendImage || urlPrefix) {
     registerToolWhenReady(ctx, 'send_meme', () => {
       registerSendMemeTool(ctx, sampler, sendImage, urlPrefix, imToolOptions())
-      console.log(`[dsh-expression] send_meme 已注册(${sendImage ? 'QQ' : 'Web'}通道${!sendImage && hasImDelivery() ? '+IM' : ''}${!sendImage && onebotDelivery !== 'off' ? '+OneBot' : ''},${urlPrefix || '无路由'})`)
+      console.log(`[dsh-expression] send_meme 已注册(${sendImage ? 'QQ' : 'Web'}通道${!sendImage && hasImDelivery() ? '+IM' : ''}${!sendImage && onebotDelivery !== 'off' ? '+OneBot' : ''},${urlPrefix || '无路由'},远程出图=${REMOTE_IMAGE_MODE})`)
     })
   } else {
     console.log('[dsh-expression] 无可用发送通道(需要 dsh-companion 的 QQ 或 webServer),未注册 send_meme')
