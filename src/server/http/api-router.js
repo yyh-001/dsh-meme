@@ -13,7 +13,14 @@
 import { statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ROUTE } from '../../shared/constants.js'
-import { normalizeLayoutMode } from '../config/settings-store.js'
+import {
+  normalizeLayoutMode,
+  normalizeQqSendEdge,
+  normalizeSendMode,
+  resolveSendGear,
+} from '../config/settings-store.js'
+import { DEFAULT_COMPANION_PROMPT } from '../delivery/prompt-builder.js'
+import { sharpStatus } from '../delivery/qq-resize.js'
 import { enabledPackIds } from '../storage/paths.js'
 import { createMemeHandlers } from './api-handlers/memes.js'
 import { createPackHandlers } from './api-handlers/packs.js'
@@ -227,6 +234,48 @@ export function createApiRouteHandler(deps) {
       if (result !== undefined) sendJson(res, result)
     } catch (error) {
       sendJson(res, { ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+    }
+  }
+}
+
+export function createPackPayload({
+  settingsStore,
+  activeStore,
+  listAllPacks,
+  packsDirNow,
+  catalogService,
+  pluginVersion,
+}) {
+  return function packPayload() {
+    const s = settingsStore.read()
+    const packs = listAllPacks(true)
+    const pid = s.packId || (packs.find((p) => resolve(p.path) === resolve(activeStore.root)) || {}).id || ''
+    const enabled = enabledPackIds(s, packs, pid)
+    return {
+      memeRoot: activeStore.root,
+      packId: pid,
+      packs: packs.map((p) => ({ ...p, cover: p.cover ? ROUTE + '/' + p.id + '/' + encPath(p.cover) : '', enabled: enabled.includes(p.id) })),
+      enabledPacks: enabled,
+      packsDir: packsDirNow(),
+      companionPrompt: s.companionPrompt || '',
+      defaultCompanionPrompt: DEFAULT_COMPANION_PROMPT,
+      promptEnabled: s.promptEnabled !== false,
+      sendMode: normalizeSendMode(s.sendMode),
+      qqSendResize: s.qqSendResize === true,
+      qqSendEdge: normalizeQqSendEdge(s.qqSendEdge),
+      qqSendResizeSupported: sharpStatus(),
+      sendGear: resolveSendGear(s),
+      pickerSendOnClick: s.pickerSendOnClick !== false,
+      pickerAttachImage: s.pickerAttachImage === true,
+      layoutMode: normalizeLayoutMode(s.layoutMode),
+      allowLanAccess: s.allowLanAccess === true,
+      recognizeProvider: String(s.recognizeProvider || ''),
+      recognizeModel: String(s.recognizeModel || ''),
+      pluginVersion,
+      remoteSubs: Array.isArray(s.remoteSubs) ? s.remoteSubs : [],
+      remoteDirUrl: catalogService.remoteDirUrlList(),
+      remoteDirUrlSetting: typeof s.remoteDirUrl === 'string' ? s.remoteDirUrl : '',
+      configured: !!(s.memeRoot || s.packId),
     }
   }
 }

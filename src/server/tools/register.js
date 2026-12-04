@@ -1,3 +1,9 @@
+import { join } from 'node:path'
+import { normalizeQqSendEdge, normalizeSendMode, resolveSendGear } from '../config/settings-store.js'
+import { shouldResizeForQq } from '../delivery/channel.js'
+import { resizeForQq } from '../delivery/qq-resize.js'
+import { registerSendMemeTool } from './send-meme.js'
+
 /**
  * 工具注册时机兜底（issue #51）。
  *
@@ -62,4 +68,66 @@ export function registerToolWhenReady(ctx, label, register, options = {}) {
     timers.add(timer)
   }
   scheduleRetry()
+}
+
+/**
+ * 装配 `send_meme` 渠道参数（含 QQ/OneBot 缩图与主动发图门控）并按 Web / QQ / 延迟 QQ 就绪注册。
+ */
+export function registerSendMemeChannels(ctx, {
+  sampler,
+  channels,
+  settingsStore,
+  packsDirNow,
+  urlPrefix,
+  recentCaptionUrls,
+  exposureTracker,
+}) {
+  const prepareSendPath = async (absPath, { channel = '', mode = '' } = {}) => {
+    const s = settingsStore.read()
+    if (s.qqSendResize !== true || !shouldResizeForQq(mode, channel)) return absPath
+    try {
+      return await resizeForQq(absPath, {
+        edge: normalizeQqSendEdge(s.qqSendEdge),
+        cacheDir: join(packsDirNow(), '.send-cache'),
+      })
+    } catch (error) {
+      console.log('[dsh-expression] QQ 缩图失败,按原图发送:', error instanceof Error ? error.message : String(error))
+      return absPath
+    }
+  }
+  const sendToolOptions = () => ({
+    imChannelOf: channels.imChannelOf,
+    imReady: channels.hasImDelivery(),
+    sendMode: () => normalizeSendMode(settingsStore.read().sendMode),
+    proactiveGate: () => {
+      const s = settingsStore.read()
+      return resolveSendGear(s) === 'off' && normalizeSendMode(s.sendMode) === 'auto' ? false : null
+    },
+    prepareSendPath,
+    toolImageOf: channels.toolImageOf,
+    remoteRenderOf: channels.remoteRenderLikely,
+    deliveryToolOf: channels.deliveryOf,
+    tagStats: () => sampler.tagStats(),
+    recentCaptionUrls,
+    exposureTracker,
+  })
+  const qq = ctx.get && ctx.get('companionQq')
+  const sendImage = qq !== undefined && typeof qq.sendImage === 'function' ? (p, c) => qq.sendImage(p, c) : null
+  if (sendImage || urlPrefix) {
+    registerToolWhenReady(ctx, 'send_meme', () => {
+      registerSendMemeTool(ctx, sampler, sendImage, urlPrefix, sendToolOptions())
+      console.log(`[dsh-expression] send_meme 已注册(${sendImage ? 'QQ' : 'Web'}通道${!sendImage && channels.hasImDelivery() ? '+IM' : ''}${!sendImage && channels.onebotDelivery !== 'off' ? '+OneBot' : ''},${urlPrefix || '无路由'},远程出图=${channels.remoteImageMode})`)
+    })
+  } else {
+    console.log('[dsh-expression] 无可用发送通道(需要 dsh-companion 的 QQ 或 webServer),未注册 send_meme')
+  }
+  ctx.on('companionQq/available', () => {
+    if (sendImage || urlPrefix) return
+    const qqNow = ctx.get && ctx.get('companionQq')
+    if (qqNow !== undefined && typeof qqNow.sendImage === 'function') {
+      registerToolWhenReady(ctx, 'send_meme', () => {
+        registerSendMemeTool(ctx, sampler, (p, c) => qqNow.sendImage(p, c), urlPrefix, sendToolOptions())
+      })
+    }
+  })
 }

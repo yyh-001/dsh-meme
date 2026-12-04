@@ -56,7 +56,7 @@ const ctx = {
   agentDefaultModel: null,
 }
 const mod = await import('../index.js')
-mod.apply(ctx, {})
+mod.apply(ctx, { allowPrivateRemote: true })
 const api = handlers.find((h) => h.path === '/dsh-memes-api')
 
 const callApi = (method, body) => new Promise((resolve, reject) => {

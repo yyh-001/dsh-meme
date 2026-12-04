@@ -105,7 +105,7 @@ async function startInstance(specifier, home, config) {
     tools: { register() {} },
     agentDefaultModel: null,
   }
-  mod.apply(ctx, config)
+  mod.apply(ctx, { allowPrivateRemote: true, ...config })
   const api = handlers.find((h) => h.path === '/dsh-memes-api')
   assert.ok(api, '应注册 /dsh-memes-api 路由')
   return { mod, api, home }

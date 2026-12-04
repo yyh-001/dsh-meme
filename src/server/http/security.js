@@ -218,3 +218,23 @@ export const hostIsLocalLan = (req) => defaultGuard.hostIsLocalLan(req)
 export const denyNonLoopback = (req, res, allowLan = false) => defaultGuard.denyNonLoopback(req, res, allowLan)
 export const denyAdminNonLoopback = (req, res, op = undefined, options = {}) =>
   defaultGuard.denyAdminNonLoopback(req, res, op, options)
+
+/** 组合实例级 HostGuard 与模块默认守卫：不污染全局（B4），同时兼容外部 `addTrustedHosts()`。 */
+export function createScopedHostGuard(config) {
+  const own = createHostGuard()
+  own.addTrustedHosts(process.env.DSH_MEME_TRUSTED_HOSTS)
+  own.addTrustedHosts(config && config.allowedHosts)
+  const trusted = (req) => own.hostIsTrusted(req) || defaultGuard.hostIsTrusted(req)
+  return {
+    ...own,
+    hostIsTrusted: trusted,
+    denyNonLoopback(req, res, allowLan = false) {
+      if (own.hostIsLoopback(req) || trusted(req) || (allowLan && own.hostIsLocalLan(req))) return false
+      return own.denyNonLoopback(req, res, false)
+    },
+    denyAdminNonLoopback(req, res, op, opts) {
+      if (trusted(req)) return false
+      return own.denyAdminNonLoopback(req, res, op, opts)
+    },
+  }
+}

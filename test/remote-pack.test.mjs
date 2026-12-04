@@ -92,7 +92,7 @@ archiveBytes = mod.zipStore([
   { name: 'memes/happy/test.jpg', data: imgBytes },
 ])
 archiveSha256 = createHash('sha256').update(archiveBytes).digest('hex')
-mod.apply(ctx, { remoteDirUrl: base + '/catalog.json' })
+mod.apply(ctx, { remoteDirUrl: base + '/catalog.json', allowPrivateRemote: true })
 const api = handlers.find((h) => h.path === '/dsh-memes-api')
 const route = handlers.find((h) => h.kind === 'prefix')
 

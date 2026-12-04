@@ -18,9 +18,13 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+
+import * as entryMod from '../index.js'
+import { loadSharp, sharpStatus } from '../src/server/delivery/qq-resize.js'
+import { encodePng } from '../src/server/media/anim.js'
 
 import { SettingsStore } from '../src/server/config/settings-store.js'
 import { createApiRouteHandler, buildApiOpMap } from '../src/server/http/api-router.js'
@@ -607,4 +611,258 @@ test('remote/job-manager:B5 清单更新后刷新快照与 store,B6 归档更新
   } finally {
     srv.close()
   }
+})
+
+// ---- 6. Wave 2C: 真实 index.js apply() 端到端集成测试 ----
+
+function runWithTempHome(prefix, fn) {
+  const tmpHome = mkdtempSync(join(tmpdir(), prefix))
+  const prevMemeHome = process.env.DSH_MEME_HOME
+  const prevDshHome = process.env.DSH_HOME
+  process.env.DSH_MEME_HOME = tmpHome
+  process.env.DSH_HOME = join(tmpHome, '.dsh')
+  return Promise.resolve()
+    .then(() => fn(tmpHome))
+    .finally(() => {
+      if (prevMemeHome === undefined) delete process.env.DSH_MEME_HOME
+      else process.env.DSH_MEME_HOME = prevMemeHome
+      if (prevDshHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = prevDshHome
+      try { rmSync(tmpHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* ignore */ }
+    })
+}
+
+function seedPackIn(rootPacksDir, id, name, rows) {
+  const dir = join(rootPacksDir, id)
+  ensurePackAt(dir, { id, name })
+  const w = openIndexWriter(dir)
+  try {
+    const ins = w.prepare('INSERT INTO memes (path, tag, file_name, caption, keywords, mtime, captioned_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    for (const [rel, tag, caption, keywords, bytes = PNG] of rows) {
+      const full = join(dir, rel)
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, bytes)
+      ins.run(rel, tag, rel.split('/').pop(), caption, keywords || '', Date.now(), Date.now())
+    }
+  } finally {
+    w.close()
+  }
+  return dir
+}
+
+test('apply() 端到端: ADR-003 LAN 高危管理 op 403、默认 SSRF 拦截与 ctx.effect 卸载释放 adminDb (B3)', async () => {
+  await runWithTempHome('dsh-meme-e2e-admin-', async (tmpHome) => {
+    const tmpPacks = join(tmpHome, '.dsh', 'meme-packs')
+    const packDir = seedPackIn(tmpPacks, 'e2e-pack', '端到端图库', [
+      ['memes/happy/a.png', 'happy', '开心测试', '开心', PNG],
+    ])
+    const settingsFile = join(tmpHome, '.dsh', 'dsh-expression.json')
+    mkdirSync(dirname(settingsFile), { recursive: true })
+    writeFileSync(settingsFile, JSON.stringify({
+      memeRoot: packDir,
+      packId: 'e2e-pack',
+      enabledPacks: ['e2e-pack'],
+      allowLanAccess: true,
+    }))
+
+    const routes = []
+    const disposers = []
+    const webServer = {
+      host: '127.0.0.1',
+      port: 3999,
+      register(r) { routes.push(r); return () => {} },
+      tapIndex() { return () => {} },
+    }
+    const ctx = {
+      effect(body) {
+        const d = body()
+        if (typeof d === 'function') disposers.push(d)
+        return d
+      },
+      on() {},
+      get(k) { return k === 'webServer' ? webServer : undefined },
+      tools: { register() {} },
+      agentDefaultModel: null,
+    }
+
+    entryMod.apply(ctx, {})
+    const api = routes.find((r) => r.path === '/dsh-memes-api')
+    assert.ok(api, 'apply() 应注册 /dsh-memes-api')
+
+    const call = (method, url, body, host = '127.0.0.1:3999') => new Promise((ok, fail) => {
+      const req = new EventEmitter()
+      req.method = method
+      req.url = url
+      req.headers = { host }
+      const res = {
+        statusCode: null,
+        body: '',
+        writeHead(s) { res.statusCode = s },
+        end(b) { if (b) res.body += String(b); ok({ statusCode: res.statusCode, json: JSON.parse(res.body) }) },
+      }
+      api.handler(req, res).catch(fail)
+      if (method === 'POST') {
+        process.nextTick(() => {
+          req.emit('data', Buffer.from(JSON.stringify(body)))
+          req.emit('end')
+        })
+      }
+    })
+
+    // 1. LAN 允许只读 GET ?packId=all，拦截高危管理 op
+    const lanGet = await call('GET', '/dsh-memes-api?packId=all', null, '192.168.1.66:3999')
+    assert.equal(lanGet.statusCode, 200)
+    assert.equal(lanGet.json.ok, true)
+
+    for (const op of ['browse', 'setAgentsMd', 'deleteMemePack']) {
+      const denied = await call('POST', '/', { op }, '192.168.1.66:3999')
+      assert.equal(denied.statusCode, 403, 'apply() LAN 应拦截高危 op: ' + op)
+    }
+
+    const loopbackBrowse = await call('POST', '/', { op: 'browse', path: tmpPacks }, '127.0.0.1:3999')
+    assert.equal(loopbackBrowse.statusCode, 200)
+    assert.equal(loopbackBrowse.json.ok, true)
+
+    // 2. 生产默认 SSRF 严格拦截本机地址（未设置 allowPrivateRemote）
+    const ssrf = await call('POST', '/', { op: 'previewManifest', manifestUrl: 'http://127.0.0.1:1/m.json' })
+    assert.equal(ssrf.statusCode, 400)
+    assert.equal(ssrf.json.ok, false)
+    assert.match(ssrf.json.error, /私网或本机/)
+
+    // 3. B3: 执行全部 ctx.effect 清理器后，adminDb 句柄释放，Windows 下可立即重命名非内置图库目录
+    assert.ok(disposers.length >= 1, '应注册包含 adminDb 在内的 ctx.effect 清理器')
+    for (const dispose of disposers) dispose()
+    const renamed = packDir + '-renamed'
+    renameSync(packDir, renamed)
+    assert.equal(existsSync(renamed), true, 'B3: 卸载清理 adminDb 后应能立即重命名包目录（无 EBUSY）')
+  })
+})
+
+test('apply() 端到端: 无头模式（无 webServer）仍注册并可调用 learn_meme / meme_list / meme_update (B8)', async () => {
+  await runWithTempHome('dsh-meme-e2e-headless-', async (tmpHome) => {
+    const tmpPacks = join(tmpHome, '.dsh', 'meme-packs')
+    const packDir = seedPackIn(tmpPacks, 'hl-pack', '无头图库', [
+      ['memes/happy/h1.png', 'happy', '原始描述', '开心', PNG],
+    ])
+    const settingsFile = join(tmpHome, '.dsh', 'dsh-expression.json')
+    mkdirSync(dirname(settingsFile), { recursive: true })
+    writeFileSync(settingsFile, JSON.stringify({ memeRoot: packDir, packId: 'hl-pack', enabledPacks: ['hl-pack'] }))
+
+    const tools = []
+    const ctx = {
+      effect(body) { return body() },
+      on() {},
+      get(k) {
+        // 故意不提供 webServer
+        if (k === 'attachments') {
+          return { readImage: async () => ({ data: PNG, ref: { mediaType: 'image/png', name: 'hl.png' } }) }
+        }
+        return undefined
+      },
+      tools: { register(t) { tools.push(t) } },
+      agentDefaultModel: null,
+    }
+
+    entryMod.apply(ctx, {})
+    const names = tools.map((t) => t.name).sort()
+    assert.deepEqual(names, ['learn_meme', 'meme_list', 'meme_update'], 'B8: 无 webServer 时也应注册维护与学图工具')
+
+    const learn = tools.find((t) => t.name === 'learn_meme')
+    const memeList = tools.find((t) => t.name === 'meme_list')
+    const memeUpdate = tools.find((t) => t.name === 'meme_update')
+
+    const exec = { agent: { inbox: { nextTurn: [{ content: [{ type: 'image', attachment: { attachmentId: 'hl-1' } }] }] } } }
+    const learned = await learn.execute({ tag: 'happy', caption: '无头端到端收藏' }, exec)
+    assert.equal(learned.ok, true, learned.message)
+
+    const listed = await memeList.execute({ packId: 'hl-pack' })
+    assert.equal(listed.ok, true)
+    assert.equal(listed.rows.length, 1)
+
+    const updated = await memeUpdate.execute({ path: listed.rows[0].path, caption: '无头端到端更新' })
+    assert.equal(updated.ok, true)
+  })
+})
+
+test('apply() 端到端: OneBot 会话启用 qqSendResize 时发图经 .send-cache 缩图 (B7)', async () => {
+  await loadSharp()
+  await runWithTempHome('dsh-meme-e2e-onebot-', async (tmpHome) => {
+    const tmpPacks = join(tmpHome, '.dsh', 'meme-packs')
+    // 造一张 600x400 合法真 PNG（超过目标长边 260px，触发 sharp 实际缩图）
+    const w = 600
+    const h = 400
+    const rgba = Buffer.alloc(w * h * 4, 0x80)
+    const bigPng = encodePng(w, h, rgba)
+    const packDir = seedPackIn(tmpPacks, 'ob-pack', 'OneBot图库', [
+      ['memes/happy/big.png', 'happy', '大尺寸测试', '开心 大图', bigPng],
+    ])
+    const settingsFile = join(tmpHome, '.dsh', 'dsh-expression.json')
+    mkdirSync(dirname(settingsFile), { recursive: true })
+    writeFileSync(settingsFile, JSON.stringify({
+      memeRoot: packDir,
+      packId: 'ob-pack',
+      enabledPacks: ['ob-pack'],
+      qqSendResize: true,
+      qqSendEdge: 260,
+    }))
+
+    const sid = '22109686-120f-9f40-d05e-4efce7f6c7df'
+    const qqStateDir = join(tmpHome, '.dsh', 'dsh-qq')
+    mkdirSync(qqStateDir, { recursive: true })
+    writeFileSync(join(qqStateDir, 'session-state.json'), JSON.stringify({
+      gens: {},
+      sessions: { 'qq:10001:group:20002@iso': sid },
+      turns: {},
+    }))
+
+    const tools = []
+    const disposers = []
+    const webServer = {
+      host: '127.0.0.1',
+      port: 3999,
+      register() { return () => {} },
+      tapIndex() { return () => {} },
+    }
+    const ctx = {
+      effect(body) {
+        const d = body()
+        if (typeof d === 'function') disposers.push(d)
+        return d
+      },
+      on() {},
+      get(k) {
+        if (k === 'webServer') return webServer
+        if (k === 'dshHomePath') return (sub) => join(tmpHome, '.dsh', sub)
+        return undefined
+      },
+      tools: { register(t) { tools.push(t) } },
+      agentDefaultModel: null,
+    }
+
+    try {
+      entryMod.apply(ctx, {})
+      const sendMeme = tools.find((t) => t.name === 'send_meme')
+      assert.ok(sendMeme, '应注册 send_meme')
+      const res = await sendMeme.execute({ tag: 'happy', limit: 1 }, {
+        agent: {
+          session: {
+            id: sid,
+            header: { id: sid, cwd: tmpHome },
+            snapshotEvents: () => [],
+          },
+        },
+      })
+      assert.equal(res.ok, true)
+      assert.match(res.message, /qq_send_image\(file=\.\.\.\)/, 'OneBot 会话应走 qq_send_image 投递')
+      assert.equal(res.hits.length, 1)
+      if (sharpStatus() === true) {
+        assert.ok(res.hits[0].path.includes('.send-cache'), 'B7: OneBot 开启 qqSendResize 后应返回 .send-cache 缩图路径: ' + res.hits[0].path)
+        assert.ok(existsSync(res.hits[0].path), '缩图文件应已落盘')
+      } else {
+        assert.ok(existsSync(res.hits[0].path), '无 sharp 环境下回退原图路径')
+      }
+    } finally {
+      for (const dispose of disposers) dispose()
+    }
+  })
 })

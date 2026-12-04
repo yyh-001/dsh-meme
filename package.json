@@ -23,6 +23,8 @@
     "locale/",
     "memes.js",
     "qq-resize.js",
+    "src/shared/",
+    "src/server/",
     "memes/",
     "panel.html",
     "AGENTS.md",

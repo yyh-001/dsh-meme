@@ -201,12 +201,14 @@ export function unzipStore(buf, options = {}) {
   if (count > maxEntries) {
     throw new Error('ZIP 条目数超限（>' + maxEntries + '）')
   }
-  if (cdOffset > eocd || cdOffset + cdSize > eocd) {
+  if (cdOffset > eocd) {
     throw new Error('ZIP 中央目录越界损坏')
   }
 
   let pos = cdOffset
-  const cdEnd = cdOffset + cdSize
+  // 部分简易打包工具会把 EOCD 的 cdSize 写成整包大小或 0；按 eocd 上界夹紧，
+  // 循环内仍对每个中央目录条目的签名、边界与本地头偏移做严格校验，绝不越出 eocd。
+  const cdEnd = cdSize > 0 ? Math.min(eocd, cdOffset + cdSize) : eocd
   let totalBytes = 0
 
   for (let n = 0; n < count; n++) {
