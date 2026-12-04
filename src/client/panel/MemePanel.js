@@ -414,54 +414,77 @@ export function MemePanel() {
   })
 
   return h('div', { className: 'meme-panel' },
-    h('div', { className: 'mk-tabs', style: { width: '100%', marginBottom: 2 } },
-      h('button', { className: 'mk-tab' + (panelTab === 'library' ? ' on' : ''), onClick: () => setPanelTab('library') }, '图库' + (packs.length ? ' (' + packs.length + ')' : '')),
-      h('button', { className: 'mk-tab' + (panelTab === 'market' ? ' on' : ''), onClick: () => { setRootNotice(''); setPanelTab('market') } }, '发现'),
-      h('button', { className: 'mk-tab' + (panelTab === 'settings' ? ' on' : ''), onClick: () => setPanelTab('settings') }, '设置'),
+    h('div', { className: 'mk-tabs', role: 'tablist', style: { width: '100%', marginBottom: 2 } },
+      h('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': panelTab === 'library' ? 'true' : 'false',
+        className: 'mk-tab' + (panelTab === 'library' ? ' on' : ''),
+        onClick: () => setPanelTab('library'),
+      }, '图库', packs.length ? h('span', { className: 'mk-tab-badge' }, '(' + packs.length + ')') : null),
+      h('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': panelTab === 'market' ? 'true' : 'false',
+        className: 'mk-tab' + (panelTab === 'market' ? ' on' : ''),
+        onClick: () => { setRootNotice(''); setPanelTab('market') },
+      }, '发现', discoverCards.length ? h('span', { className: 'mk-tab-badge' }, String(discoverCards.length)) : null),
+      h('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': panelTab === 'settings' ? 'true' : 'false',
+        className: 'mk-tab' + (panelTab === 'settings' ? ' on' : ''),
+        onClick: () => setPanelTab('settings'),
+      }, '设置'),
     ),
 
-    panelTab === 'library' ? (packView
-      ? h(PackDetailView, {
-        packView, curPack, total, memeRoot, memes, tags,
-        q, setQ, tagFilter, setTagFilter, busy, scanning, notice,
-        edit, setEdit,
-        uploadOpen: upload.uploadOpen, setUploadOpen: upload.setUploadOpen, onCloseUpload: upload.closeUploadModal,
-        upFile: upload.upFile, upPreview: upload.upPreview,
-        upTag: upload.upTag, setUpTag: upload.setUpTag, upNewTag: upload.upNewTag, setUpNewTag: upload.setUpNewTag,
-        upCaption: upload.upCaption, setUpCaption: upload.setUpCaption, upKeywords: upload.upKeywords, setUpKeywords: upload.setUpKeywords,
-        uploading: upload.uploading, recognizing: upload.recognizing, fileRef: upload.fileRef,
-        onBack: () => { setPackView(''); setRootNotice('') },
-        onLoad: load, onScanPack,
-        onPickFile: upload.onPickFile, onRecognize: upload.onRecognize, onConfirmUpload: upload.onConfirmUpload,
-        onSaveEdit, onDelete, onDeleteTag,
-      })
-      : h(LibraryTab, {
-        libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef,
-        onOpenCreatePack: () => {
-          setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
-          setPackTouched({})
-          setPackDialog('create')
-        },
-        onImportPack, onExportPack,
-        onOpenSubmitPack: () => { setRootNotice(''); setPackDialog('submit') },
-        onEditPack, onDeletePackPrompt,
-        onStartArchive: startArchive,
-        onStartRemote: startRemote,
-      })
+    panelTab === 'library' ? h('div', { key: 'pane-library-' + (packView || 'list'), className: 'mk-tab-pane' },
+      packView
+        ? h(PackDetailView, {
+          packView, curPack, total, memeRoot, memes, tags,
+          q, setQ, tagFilter, setTagFilter, busy, scanning, notice,
+          edit, setEdit,
+          uploadOpen: upload.uploadOpen, setUploadOpen: upload.setUploadOpen, onCloseUpload: upload.closeUploadModal,
+          upFile: upload.upFile, upPreview: upload.upPreview,
+          upTag: upload.upTag, setUpTag: upload.setUpTag, upNewTag: upload.upNewTag, setUpNewTag: upload.setUpNewTag,
+          upCaption: upload.upCaption, setUpCaption: upload.setUpCaption, upKeywords: upload.upKeywords, setUpKeywords: upload.setUpKeywords,
+          uploading: upload.uploading, recognizing: upload.recognizing, fileRef: upload.fileRef,
+          onBack: () => { setPackView(''); setRootNotice('') },
+          onLoad: load, onScanPack,
+          onPickFile: upload.onPickFile, onDropFile: upload.onDropFile, onRecognize: upload.onRecognize, onConfirmUpload: upload.onConfirmUpload,
+          onSaveEdit, onDelete, onDeleteTag,
+        })
+        : h(LibraryTab, {
+          libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef,
+          onOpenCreatePack: () => {
+            setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
+            setPackTouched({})
+            setPackDialog('create')
+          },
+          onImportPack, onExportPack,
+          onOpenSubmitPack: () => { setRootNotice(''); setPackDialog('submit') },
+          onEditPack, onDeletePackPrompt,
+          onStartArchive: startArchive,
+          onStartRemote: startRemote,
+        }),
     ) : null,
 
-    panelTab === 'market' ? h(DiscoverTab, {
-      remoteQuery, setRemoteQuery, mkQuery,
-      remoteDir: settings.remoteDir, remoteDirLoading: settings.remoteDirLoading,
-      remoteDirCached: settings.remoteDirCached, remoteDirError: settings.remoteDirError,
-      discoverCards, remoteBusy,
-      onReloadDir: settings.loadRemoteDir,
-      onStartArchive: startArchive,
-      onStartRemote: startRemote,
-      onOpenPreview: openPreview,
-    }) : null,
+    panelTab === 'market' ? h('div', { key: 'pane-market', className: 'mk-tab-pane' },
+      h(DiscoverTab, {
+        remoteQuery, setRemoteQuery, mkQuery,
+        remoteDir: settings.remoteDir, remoteDirLoading: settings.remoteDirLoading,
+        remoteDirCached: settings.remoteDirCached, remoteDirError: settings.remoteDirError,
+        discoverCards, remoteBusy,
+        onReloadDir: settings.loadRemoteDir,
+        onStartArchive: startArchive,
+        onStartRemote: startRemote,
+        onOpenPreview: openPreview,
+      }),
+    ) : null,
 
-    panelTab === 'settings' ? h(SettingsTab, { ...settings.settingsTabProps, onPickDir }) : null,
+    panelTab === 'settings' ? h('div', { key: 'pane-settings', className: 'mk-tab-pane' },
+      h(SettingsTab, { ...settings.settingsTabProps, onPickDir }),
+    ) : null,
 
     rootNotice ? h('div', { className: 'notice' }, rootNotice) : null,
     marketResult ? h('a', { href: marketResult, target: '_blank', rel: 'noopener noreferrer' }, '打开 GitHub 投稿页') : null,

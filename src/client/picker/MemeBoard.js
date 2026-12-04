@@ -36,6 +36,12 @@ import {
 import { attachMemeDraft, fetchMemeAttachment } from './attach.js'
 
 const memoize = (Component) => (typeof React.memo === 'function' ? React.memo(Component) : Component)
+const SKELETON_CELLS = Array.from({ length: 12 }, (_, i) => i)
+
+const matteStickerBg = (url) => {
+  const img = cssUrl(url)
+  return img ? img + ', var(--mm-matte-check)' : 'var(--mm-matte-check)'
+}
 
 const viewportSize = (what) => {
   try {
@@ -47,16 +53,26 @@ const viewportSize = (what) => {
   }
 }
 
-function PickerGridInner({ cells, cellKeys, onPick, onCellEnter, onCellLeave }) {
+function PickerGridInner({ cells, cellKeys, onPick, onCellEnter, onCellLeave, onCellBlur }) {
   const h = React.createElement
   return h('div', { className: 'mp-grid' }, cells.map((m, i) => h('div', {
     key: cellKeys[i],
     className: 'mp-cell',
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': m.caption || m.file_name || '表情包',
     // 刻意不给 title：避免原生 tooltip 压在悬浮预览之上
     onClick: (e) => onPick(m, e),
+    onKeyDown: (e) => {
+      if (!e || (e.key !== 'Enter' && e.key !== ' ')) return
+      if (typeof e.preventDefault === 'function') e.preventDefault()
+      onPick(m, e)
+    },
     onPointerEnter: (e) => onCellEnter(m, e),
     onPointerLeave: onCellLeave,
-    style: { backgroundImage: cssUrl(absAppPath(m.url)) },
+    onFocus: (e) => { if (typeof onCellEnter === 'function') onCellEnter(m, e) },
+    onBlur: (e) => { if (typeof onCellBlur === 'function') onCellBlur(e) },
+    style: { backgroundImage: matteStickerBg(absAppPath(m.url)) },
   })))
 }
 
@@ -116,10 +132,12 @@ export function HoverPreview({ open, hoverStore, keepRef, placePreviewRef }) {
       top: (hover.cellRect ? hover.cellRect.top - 2 : 0) + 'px',
     },
   },
-    h('div', { className: 'mp-hover-img', style: { backgroundImage: cssUrl(absAppPath(hover.meme.url)) } }),
-    hover.meme.tag ? h('span', { className: 'mp-hover-tag' }, tagZh(hover.meme.tag)) : null,
-    h('div', { className: 'mp-hover-cap' }, hover.meme.caption || hover.meme.file_name),
-    hover.meme.caption ? h('div', { className: 'mp-hover-file' }, hover.meme.file_name) : null,
+    h('div', { className: 'mp-hover-card' },
+      h('div', { className: 'mp-hover-img', style: { backgroundImage: matteStickerBg(absAppPath(hover.meme.url)) } }),
+      hover.meme.tag ? h('span', { className: 'mp-hover-tag' }, tagZh(hover.meme.tag)) : null,
+      h('div', { className: 'mp-hover-cap' }, hover.meme.caption || hover.meme.file_name),
+      hover.meme.caption ? h('div', { className: 'mp-hover-file' }, hover.meme.file_name) : null,
+    ),
   )
 }
 
@@ -356,6 +374,10 @@ export function MemeBoardBody(props) {
     if (!inKeepZone(keepRef.current, e.clientX, e.clientY)) hoverStore.set(null)
   }, [hoverStore])
 
+  const onCellBlur = React.useCallback(() => {
+    hoverStore.set(null)
+  }, [hoverStore])
+
   const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : list.concat([id]))
   const clearAll = () => { setQ(''); setSelPacks([]); setSelTags([]) }
   const hasFilter = !!(q.trim() || selPacks.length || selTags.length)
@@ -405,11 +427,11 @@ export function MemeBoardBody(props) {
         hasFilter ? h('button', { type: 'button', className: 'mp-clear', onClick: clearAll }, '清空') : null,
         h('button', {
           type: 'button',
-          className: 'mp-tag mp-toggle' + (selCount ? ' on' : ''),
+          className: 'mp-tag mp-toggle' + (showFilters ? ' open' : '') + (selCount ? ' on' : ''),
           title: showFilters ? '收起筛选' : '展开筛选(按图库 / 情绪挑图)',
           'aria-expanded': showFilters ? 'true' : 'false',
           onClick: toggleFilters,
-        }, '筛选' + (selCount ? ' ' + selCount : ''), h('span', { className: 'caret' }, showFilters ? '▲' : '▼')),
+        }, '筛选' + (selCount ? ' ' + selCount : ''), h('span', { className: 'caret', 'aria-hidden': 'true' }, '▼')),
         h('span', {
           className: 'mp-count',
           title: attachedCount > 0 ? '已加入输入框,可继续点选;关闭面板后按回车一起发送' : undefined,
@@ -442,7 +464,14 @@ export function MemeBoardBody(props) {
         )
         : null,
       data.memes.length === 0
-        ? h('div', { className: 'mp-empty' }, loaded ? '还没有可发的表情包' : '加载中…')
+        ? (loaded
+          ? h('div', { className: 'mp-empty' }, '还没有可发的表情包')
+          : h('div', { className: 'mp-loading', role: 'status', 'aria-label': '加载中…' },
+            h('div', { className: 'mp-skeleton-grid', 'aria-hidden': 'true' },
+              SKELETON_CELLS.map((idx) => h('div', { key: idx, className: 'mp-skeleton' })),
+            ),
+            h('div', { className: 'mp-loading-text' }, '加载中…'),
+          ))
         : (rows.length === 0
           ? h('div', { className: 'mp-empty' }, '没有匹配的表情包')
           : h(PickerGrid, {
@@ -451,6 +480,7 @@ export function MemeBoardBody(props) {
             onPick,
             onCellEnter,
             onCellLeave,
+            onCellBlur,
           })),
     ),
     h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef }),

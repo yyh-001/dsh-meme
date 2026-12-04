@@ -258,7 +258,7 @@ export function installMemeDecorator(ctx) {
           img.alt = hit[0].slice(0, 60)
           img.title = hit[0].slice(0, 60)
           img.dataset.memeImg = foldCaption(hit[1])
-          img.style.cssText = 'max-width:180px;max-height:180px;border-radius:10px;display:block;margin:8px 0'
+          img.style.cssText = 'max-width:180px;max-height:180px;border-radius:12px;display:block;margin:8px 0'
           img.loading = 'lazy'
           img.decoding = 'async'
           frag.appendChild(img)

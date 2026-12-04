@@ -10,8 +10,19 @@ export function PackCard({ row, acts, onOpen }) {
   const job = row.job
   const pct = job && job.total ? Math.round(((job.done + job.failed) / job.total) * 100) : 0
   return h('div', {
-    className: 'mk-card' + (onOpen ? ' mk-card-open' : ''),
-    ...(onOpen ? { onClick: () => onOpen(row), title: '点击打开' } : {}),
+    className: 'mk-card' + (onOpen ? ' mk-card-open' : '') + (row.enabled ? ' is-enabled' : ''),
+    ...(onOpen ? {
+      tabIndex: 0,
+      onClick: () => onOpen(row),
+      onKeyDown: (e) => {
+        if (!e || e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (typeof e.preventDefault === 'function') e.preventDefault()
+          onOpen(row)
+        }
+      },
+      title: '点击打开',
+    } : {}),
   },
     row.cover
       ? h('div', { className: 'mk-cover' },
@@ -33,8 +44,17 @@ export function PackCard({ row, acts, onOpen }) {
         row.onToggle
           ? h('span', {
             className: 'switch' + (row.enabled ? ' on' : ''),
+            role: 'switch',
+            tabIndex: 0,
+            'aria-checked': row.enabled ? 'true' : 'false',
             title: row.enabled ? '模型正在使用这个图库,点击关闭' : '点击打开:模型可以用这个图库发图',
-            onClick: (e) => { e.stopPropagation(); row.onToggle(!row.enabled) },
+            onClick: (e) => { if (e && typeof e.stopPropagation === 'function') e.stopPropagation(); row.onToggle(!row.enabled) },
+            onKeyDown: (e) => {
+              if (!e || (e.key !== 'Enter' && e.key !== ' ')) return
+              if (typeof e.preventDefault === 'function') e.preventDefault()
+              if (typeof e.stopPropagation === 'function') e.stopPropagation()
+              row.onToggle(!row.enabled)
+            },
           })
           : null,
       ),

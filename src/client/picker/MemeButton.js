@@ -10,8 +10,11 @@ export function makeMemeButton(store) {
     const snap = React.useSyncExternalStore(store.subscribe, store.get)
     const open = !!(snap && snap.open)
     return React.createElement('button', {
+      type: 'button',
       className: open ? 'meme-trigger active' : 'meme-trigger',
       title: '表情包',
+      'aria-label': '表情包',
+      'aria-expanded': open ? 'true' : 'false',
       onClick: (e) => {
         e.preventDefault()
         e.stopPropagation()

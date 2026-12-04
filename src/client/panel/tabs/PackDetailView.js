@@ -43,6 +43,7 @@ export function PackDetailView({
   onLoad,
   onScanPack,
   onPickFile,
+  onDropFile,
   onRecognize,
   onConfirmUpload,
   onSaveEdit,
@@ -50,7 +51,35 @@ export function PackDetailView({
   onDeleteTag,
 }) {
   const h = React.createElement
+  const [dragOver, setDragOver] = React.useState(false)
+  React.useEffect(() => { if (!uploadOpen) setDragOver(false) }, [uploadOpen])
+
   const editMemeUrl = edit ? (memes.find((m) => m.path === edit.path)?.url || '') : ''
+  const shotBg = (url) => {
+    const img = cssUrl(url)
+    return img ? img + ', var(--mm-matte-check)' : 'var(--mm-matte-check)'
+  }
+  const handleDragOver = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault()
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+    if (!dragOver) setDragOver(true)
+  }
+  const handleDragLeave = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault()
+    if (e && e.currentTarget && e.relatedTarget
+      && typeof e.currentTarget.contains === 'function'
+      && e.currentTarget.contains(e.relatedTarget)) return
+    setDragOver(false)
+  }
+  const handleDrop = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault()
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+    setDragOver(false)
+    const file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
+    if (!file) return
+    if (typeof onDropFile === 'function') onDropFile(file)
+    else if (typeof onPickFile === 'function') onPickFile({ target: { files: [file], value: '' } })
+  }
 
   return h(React.Fragment, null,
     h('div', { className: 'row', style: { width: '100%' } },
@@ -88,11 +117,13 @@ export function PackDetailView({
     memes.length === 0 && !busy
       ? h('div', { className: 'empty' }, '没有匹配的表情包')
       : h('div', { className: 'meme-grid' }, memes.map((m) => h('div', { key: m.path, className: 'meme-card' },
-        h('div', {
-          className: 'meme-thumb',
-          style: { backgroundImage: cssUrl(absAppPath(m.url)) },
-          title: m.caption || m.file_name,
-        }),
+        h('div', { className: 'meme-thumb-wrap' },
+          h('div', {
+            className: 'meme-thumb',
+            style: { backgroundImage: cssUrl(absAppPath(m.url)) },
+            title: m.caption || m.file_name,
+          }),
+        ),
         h('div', { className: 'meta' },
           h('div', { className: 'tag' }, tagZh(m.tag)),
           h('div', { className: 'cap' }, m.caption || m.file_name),
@@ -110,7 +141,7 @@ export function PackDetailView({
         h('div', {
           key: 'shot',
           className: 'meme-shot',
-          style: editMemeUrl ? { backgroundImage: cssUrl(absAppPath(editMemeUrl)) } : undefined,
+          style: editMemeUrl ? { backgroundImage: shotBg(absAppPath(editMemeUrl)) } : undefined,
         }),
         h('div', { key: 'tag', className: 'field' },
           h('label', null, '分类'),
@@ -143,16 +174,40 @@ export function PackDetailView({
       title: '上传表情包',
       onClose: onCloseUpload,
       children: [
-        upFile
-          ? h('div', {
-            key: 'preview',
-            className: 'meme-shot',
-            style: upPreview ? { backgroundImage: cssUrl(upPreview) } : undefined,
-            title: upFile.name,
-          })
-          : h('div', { key: 'pick', className: 'empty', style: { padding: '24px', border: '1px dashed var(--dsw-alias-border-l1)', borderRadius: 8 } },
-            h('button', { onClick: () => fileRef.current && fileRef.current.click() }, '选择图片'),
-          ),
+        h('div', {
+          key: 'dropzone',
+          className: 'mm-dropzone' + (dragOver ? ' is-dragover' : '') + (upFile ? ' has-file' : ''),
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': upFile ? '已选图片，拖拽或点击更换' : '拖拽图片到这里，或点击选择图片',
+          onDragEnter: handleDragOver,
+          onDragOver: handleDragOver,
+          onDragLeave: handleDragLeave,
+          onDrop: handleDrop,
+          onClick: () => fileRef.current && fileRef.current.click(),
+          onKeyDown: (e) => {
+            if (!e || (e.key !== 'Enter' && e.key !== ' ')) return
+            if (typeof e.preventDefault === 'function') e.preventDefault()
+            if (fileRef.current) fileRef.current.click()
+          },
+        },
+          upFile
+            ? h('div', {
+              className: 'meme-shot',
+              style: upPreview ? { backgroundImage: shotBg(upPreview) } : undefined,
+              title: upFile.name,
+            })
+            : h(React.Fragment, null,
+              h('button', {
+                type: 'button',
+                onClick: (e) => {
+                  if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+                  if (fileRef.current) fileRef.current.click()
+                },
+              }, '选择图片'),
+              h('div', { className: 'mm-dropzone-hint' }, dragOver ? '松开鼠标即可导入图片' : '拖拽图片到这里，或点击选择'),
+            ),
+        ),
         h('div', { key: 'hint', style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', width: '100%' } },
           '支持 jpg/png/gif/webp;动图 GIF 从这里上传保留动画,从聊天发给 AI 学图会被压成单帧'),
         h('div', { key: 'file', className: 'field' },

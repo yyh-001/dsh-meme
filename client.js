@@ -366,38 +366,48 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       d.__dshMemeZoom = true;
       let box = null;
       let pic = null;
+      let badge = null;
       let scale = 1;
+      const applyScale = (next) => {
+        scale = Math.min(6, Math.max(0.4, next));
+        if (pic) pic.style.transform = "scale(" + scale + ")";
+        if (badge) badge.textContent = Math.round(scale * 100) + "%";
+      };
       const close = () => {
         if (!box) return;
         box.style.display = "none";
-        scale = 1;
-        pic.style.transform = "scale(1)";
+        applyScale(1);
       };
       const ensure = () => {
         if (box) return box;
         box = d.createElement("div");
         box.setAttribute("data-meme-zoom", "1");
-        box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);cursor:zoom-out;padding:24px;box-sizing:border-box";
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-label", "图片预览");
+        box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:zoom-out;padding:24px;box-sizing:border-box";
         pic = d.createElement("img");
         pic.setAttribute("data-meme-zoom-img", "1");
-        pic.style.cssText = "max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 18px 60px rgba(0,0,0,.6);display:block;transition:transform .12s ease-out;transform-origin:center center";
+        pic.style.cssText = "max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 20px 64px rgba(0,0,0,.55);display:block;transition:transform .14s cubic-bezier(0.22,1,0.36,1);transform-origin:center center";
         box.appendChild(pic);
+        badge = d.createElement("div");
+        badge.setAttribute("data-meme-zoom-badge", "1");
+        badge.textContent = "100%";
+        badge.style.cssText = "position:absolute;top:18px;right:20px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 84%,transparent);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(0,0,0,.24);font-size:12px;font-weight:600;pointer-events:none";
+        box.appendChild(badge);
         const tip = d.createElement("div");
-        tip.textContent = "滚轮缩放 · 双击复位 · Esc 或点背景关闭";
-        tip.style.cssText = "position:absolute;bottom:18px;left:0;right:0;text-align:center;color:rgba(255,255,255,.72);font-size:12px;pointer-events:none";
+        tip.setAttribute("data-meme-zoom-tip", "1");
+        tip.textContent = "滚轮 / + - 缩放 · 0 或双击复位 · Esc 或点背景关闭";
+        tip.style.cssText = "position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:12px;white-space:nowrap;pointer-events:none";
         box.appendChild(tip);
         box.addEventListener("click", (e) => {
           if (e.target === box) close();
         });
         box.addEventListener("wheel", (e) => {
           e.preventDefault();
-          scale = Math.min(6, Math.max(0.4, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
-          pic.style.transform = "scale(" + scale + ")";
+          applyScale(scale * (e.deltaY < 0 ? 1.15 : 0.87));
         }, { passive: false });
-        box.addEventListener("dblclick", () => {
-          scale = 1;
-          pic.style.transform = "scale(1)";
-        });
+        box.addEventListener("dblclick", () => applyScale(1));
         (d.body || d.documentElement).appendChild(box);
         return box;
       };
@@ -406,12 +416,30 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         ensure();
         pic.src = url;
         pic.alt = alt || "";
-        scale = 1;
-        pic.style.transform = "scale(1)";
+        applyScale(1);
         box.style.display = "flex";
       };
       const onKeydown = (e) => {
-        if (e.key === "Escape") close();
+        if (!e || !box || box.style.display === "none") return;
+        if (e.key === "Escape") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          close();
+          return;
+        }
+        if (e.key === "+" || e.key === "=") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          applyScale(scale * 1.15);
+          return;
+        }
+        if (e.key === "-" || e.key === "_") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          applyScale(scale * 0.87);
+          return;
+        }
+        if (e.key === "0") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          applyScale(1);
+        }
       };
       const onClick = (e) => {
         const t = e.target;
@@ -431,6 +459,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         if (box && box.parentNode) box.parentNode.removeChild(box);
         box = null;
         pic = null;
+        badge = null;
         delete d.__dshMemeZoom;
       };
     }
@@ -444,132 +473,256 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       document.head.appendChild(el);
       return el;
     }
+    var SHARED_TOKENS = [
+      "--mm-ease-spring:cubic-bezier(0.22,1,0.36,1)",
+      "--mm-ease-bounce:cubic-bezier(0.34,1.56,0.64,1)",
+      "--mm-glass:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent)",
+      "--mm-card-bg:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 96%,var(--dsw-alias-bg-layer-2))",
+      "--mm-subtle-bg:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 74%,transparent)",
+      "--mm-brand-soft:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)",
+      "--mm-brand-softer:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent)",
+      "--mm-brand-border:color-mix(in srgb,var(--dsw-alias-brand-primary) 44%,var(--dsw-alias-border-l1))",
+      "--mm-danger:var(--dsw-alias-status-danger,#e5484d)",
+      "--mm-danger-soft:color-mix(in srgb,var(--mm-danger) 10%,transparent)",
+      "--mm-inner-hl:inset 0 1px 0 color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)",
+      "--mm-ring:0 0 0 2px var(--dsw-alias-bg-layer-1),0 0 0 4px color-mix(in srgb,var(--dsw-alias-brand-primary) 56%,transparent)",
+      "--mm-matte-bg:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 78%,var(--dsw-alias-bg-base))",
+      "--mm-matte-check:repeating-conic-gradient(color-mix(in srgb,var(--dsw-alias-label-primary) 4.5%,transparent) 0% 25%,transparent 0% 50%)",
+      "--mm-shadow-sm:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.05)",
+      "--mm-shadow-md:0 6px 18px rgba(0,0,0,.11),0 2px 6px rgba(0,0,0,.06)",
+      "--mm-shadow-lg:0 16px 42px rgba(0,0,0,.24),0 4px 12px rgba(0,0,0,.12)"
+    ].join(";");
     var PANEL_CSS = [
-      ".meme-panel{display:flex;flex-direction:column;gap:14px;padding:4px 0;font-size:13px;color:var(--dsw-alias-label-primary)}",
+      ".meme-panel{" + SHARED_TOKENS + ";display:flex;flex-direction:column;gap:14px;padding:4px 0;font-size:13px;color:var(--dsw-alias-label-primary)}",
       ".meme-panel .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
-      ".meme-panel .section-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);text-transform:uppercase;letter-spacing:.04em;margin:2px 0 -4px}",
+      ".meme-panel .section-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);letter-spacing:.01em;margin:0}",
       ".meme-panel .pack-dd{position:relative;flex:1;min-width:160px}",
       ".meme-panel .pack-dd-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;padding:8px 12px}",
       ".meme-panel .pack-dd-btn .caret{opacity:.55;font-size:11px;flex:none}",
-      ".meme-panel .pack-dd-menu{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;max-height:240px;overflow:auto}",
+      ".meme-panel .pack-dd-menu{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:var(--mm-glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);padding:4px;max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
       ".meme-panel .pack-dd-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:6px;cursor:pointer}",
       ".meme-panel .pack-dd-item:hover{background:var(--dsw-alias-bg-layer-2)}",
-      ".meme-panel .pack-dd-item.on{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}",
+      ".meme-panel .pack-dd-item.on{color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft)}",
       ".meme-panel .pack-dd-item .hint{font-size:11px;color:var(--dsw-alias-label-secondary);flex:none}",
-      ".meme-panel .switch{position:relative;width:36px;height:20px;border-radius:999px;background:var(--dsw-alias-border-l1);cursor:pointer;transition:background .15s ease;flex:none;display:inline-block}",
-      '.meme-panel .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .15s ease}',
+      // Tactile bouncy toggle switch
+      ".meme-panel .switch{position:relative;width:38px;height:22px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l1) 82%,var(--dsw-alias-label-secondary));box-shadow:inset 0 1px 2px rgba(0,0,0,.14);cursor:pointer;transition:background .2s var(--mm-ease-spring),box-shadow .2s var(--mm-ease-spring);flex:none;display:inline-block;outline:none;vertical-align:middle}",
+      '.meme-panel .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:999px;background:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .24s var(--mm-ease-bounce),width .16s var(--mm-ease-spring)}',
+      ".meme-panel .switch:active::after{width:20px}",
       ".meme-panel .switch.on{background:var(--dsw-alias-brand-primary)}",
       ".meme-panel .switch.on::after{transform:translateX(16px)}",
-      ".meme-panel input[type=text],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .12s ease}",
-      ".meme-panel input[type=text]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-panel .switch.on:active::after{width:20px;transform:translateX(12px)}",
+      ".meme-panel .switch:focus-visible{box-shadow:var(--mm-ring)}",
+      // Form controls & buttons
+      ".meme-panel input[type=text],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}",
+      ".meme-panel input[type=text]:hover,.meme-panel select:hover,.meme-panel textarea:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1))}",
+      ".meme-panel input[type=text]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}",
+      ".meme-panel input[type=text]:focus-visible,.meme-panel select:focus-visible,.meme-panel textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring)}",
       ".meme-panel textarea{resize:vertical;font-family:inherit}",
-      ".meme-panel button{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 12px;font-size:13px;cursor:pointer;transition:border-color .12s ease,background .12s ease}",
-      ".meme-panel button:hover{border-color:var(--dsw-alias-brand-primary)}",
-      ".meme-panel button:disabled{opacity:.5;cursor:default}",
-      ".meme-panel .btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}",
-      ".meme-panel .btn-primary:hover{background:var(--dsw-alias-button-primary-hover);border-color:var(--dsw-alias-button-primary-hover)}",
-      ".meme-panel .notice{padding:7px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".meme-panel button{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 12px;font-size:13px;cursor:pointer;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),transform .12s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}",
+      ".meme-panel button:hover:not(:disabled){border-color:var(--mm-brand-border);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-2))}",
+      ".meme-panel button:active:not(:disabled){transform:scale(.96)}",
+      ".meme-panel button:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-panel button:disabled{opacity:.48;cursor:default}",
+      ".meme-panel .btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 2px rgba(0,0,0,.1),var(--mm-inner-hl)}",
+      ".meme-panel .btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);border-color:var(--dsw-alias-button-primary-hover);box-shadow:0 4px 12px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}",
+      // Semantic notice banner
+      ".meme-panel .notice{padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-2));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-border-l1));border-left:3px solid var(--dsw-alias-brand-primary);font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary);animation:mp-notice-in .2s var(--mm-ease-spring)}",
+      "@keyframes mp-notice-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}",
+      // Segmented pill tabs & panel fade
+      ".mk-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 82%,transparent);width:100%;box-sizing:border-box}",
+      ".meme-panel .mk-tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:transparent;cursor:pointer;font-size:13px;font-weight:500;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:8px;transition:color .16s var(--mm-ease-spring),background .16s var(--mm-ease-spring),border-color .16s var(--mm-ease-spring),box-shadow .16s var(--mm-ease-spring),transform .12s var(--mm-ease-spring)}",
+      ".meme-panel .mk-tab:hover:not(.on){color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 52%,transparent);border-color:transparent}",
+      ".meme-panel .mk-tab.on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:color-mix(in srgb,var(--dsw-alias-border-l1) 85%,transparent);box-shadow:var(--mm-shadow-sm),var(--mm-inner-hl);font-weight:600}",
+      ".meme-panel .mk-tab-badge{font-size:11px;font-weight:500;line-height:1.2;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}",
+      ".meme-panel .mk-tab.on .mk-tab-badge{background:var(--mm-brand-soft);color:var(--dsw-alias-brand-primary)}",
+      ".mk-tab-pane{display:flex;flex-direction:column;gap:14px;width:100%;animation:mp-tab-in .2s var(--mm-ease-spring)}",
+      "@keyframes mp-tab-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}",
+      // Grouped settings cards
+      ".mm-settings-groups{display:flex;flex-direction:column;gap:12px;width:100%}",
+      ".mm-settings-group{background:var(--mm-card-bg);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:var(--mm-shadow-sm),var(--mm-inner-hl);overflow:hidden;display:flex;flex-direction:column}",
+      ".mm-group-strategy{order:1}",
+      ".mm-group-picker{order:2}",
+      ".mm-group-source{order:3}",
+      ".mm-group-advanced{order:4}",
+      ".mm-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 14px;background:var(--mm-subtle-bg);border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}",
+      ".mm-group-title{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);letter-spacing:.02em}",
+      ".mm-group-desc{font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".mm-group-body{display:flex;flex-direction:column}",
+      ".mm-setting-item{display:flex;flex-direction:column;gap:8px;padding:12px 14px}",
+      ".mm-setting-item + .mm-setting-item{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 62%,transparent)}",
+      ".mm-setting-hint{font-size:11px;line-height:1.55;color:var(--dsw-alias-label-secondary);width:100%}",
+      // Pack cards & Meme cards
       ".meme-panel .meme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}",
-      ".meme-panel .meme-card{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;box-shadow:0 1px 3px rgba(0,0,0,.06);transition:transform .12s ease,box-shadow .12s ease}",
-      ".meme-panel .meme-card:hover{transform:translateY(-2px);box-shadow:0 5px 14px rgba(0,0,0,.12)}",
-      ".meme-panel .meme-thumb{width:100%;height:120px;background-size:contain;background-position:center center;background-repeat:no-repeat;background-color:var(--dsw-alias-bg-base)}",
-      ".meme-modal .meme-shot{width:100%;height:220px;border-radius:8px;background-size:contain;background-position:center center;background-repeat:no-repeat;background-color:var(--dsw-alias-bg-base)}",
-      ".meme-panel .meta{padding:8px 10px;display:flex;flex-direction:column;gap:5px;min-height:80px}",
-      ".meme-panel .tag{display:inline-block;align-self:flex-start;font-size:11px;color:var(--dsw-alias-brand-primary);text-transform:lowercase;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-radius:999px;padding:1px 8px}",
-      ".meme-panel .cap{font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
-      ".meme-panel .acts{display:flex;gap:6px;margin-top:auto}",
-      ".meme-panel .acts button{padding:3px 10px;font-size:12px;border-radius:6px}",
-      ".meme-panel .acts button.danger:hover{border-color:#e5484d;color:#e5484d}",
+      ".meme-panel .meme-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;background:var(--mm-card-bg);display:flex;flex-direction:column;box-shadow:var(--mm-shadow-sm);transition:transform .2s var(--mm-ease-spring),box-shadow .2s var(--mm-ease-spring),border-color .16s var(--mm-ease-spring)}",
+      ".meme-panel .meme-card:hover{transform:translateY(-2px);border-color:var(--mm-brand-border);box-shadow:var(--mm-shadow-md)}",
+      ".meme-panel .meme-thumb-wrap{width:100%;height:124px;overflow:hidden;background-color:var(--mm-matte-bg);background-image:var(--mm-matte-check);background-size:12px 12px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 55%,transparent)}",
+      ".meme-panel .meme-thumb{width:100%;height:100%;background-size:contain;background-position:center center;background-repeat:no-repeat;transition:transform .32s var(--mm-ease-spring);will-change:transform}",
+      ".meme-panel .meme-card:hover .meme-thumb{transform:scale(1.04)}",
+      ".meme-modal .meme-shot{width:100%;height:220px;border-radius:10px;background-size:contain,12px 12px;background-position:center center,0 0;background-repeat:no-repeat,repeat;background-color:var(--mm-matte-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent)}",
+      ".meme-panel .meta{padding:9px 10px 10px;display:flex;flex-direction:column;gap:5px;min-height:80px}",
+      ".meme-panel .tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:500;color:var(--dsw-alias-brand-primary);text-transform:lowercase;background:var(--mm-brand-soft);border-radius:999px;padding:1px 8px}",
+      ".meme-panel .cap{font-size:12px;line-height:1.4;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
+      ".meme-panel .acts{display:flex;gap:6px;margin-top:auto;transition:opacity .16s var(--mm-ease-spring)}",
+      ".meme-panel .acts button{padding:3px 10px;font-size:12px;border-radius:7px}",
+      ".meme-panel .acts button.danger:hover:not(:disabled){border-color:var(--mm-danger);color:var(--mm-danger);background:var(--mm-danger-soft)}",
       ".meme-panel .empty{color:var(--dsw-alias-label-secondary);padding:24px;text-align:center}",
-      ".meme-modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}",
-      ".meme-modal{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:16px;width:340px;max-width:100%;box-shadow:0 10px 36px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}",
-      ".meme-modal h3{margin:0;font-size:14px;font-weight:600}",
-      ".meme-modal .field{display:flex;flex-direction:column;gap:4px}",
-      ".meme-modal input[type=text],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}",
-      ".meme-modal .field label{font-size:11px;color:var(--dsw-alias-label-secondary)}",
-      ".meme-modal .hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
-      ".meme-modal .field.bad label{color:#e5484d}",
-      ".meme-modal .field.bad input[type=text]{border-color:#e5484d}",
-      ".meme-modal .modal-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}",
-      ".meme-modal .modal-acts button{padding:6px 14px}",
-      ".mk-tabs{display:flex;gap:18px;border-bottom:1px solid var(--dsw-alias-border-l1);width:100%}",
-      ".meme-panel .mk-tab{border:none;background:transparent;cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary);padding:4px 2px 8px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;transition:color .12s}",
-      ".meme-panel .mk-tab:hover{color:var(--dsw-alias-label-primary);background:transparent;border-color:transparent;border-bottom-color:transparent}",
-      ".meme-panel .mk-tab.on{color:var(--dsw-alias-brand-primary);border-bottom-color:var(--dsw-alias-brand-primary);font-weight:600}",
-      ".mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;width:100%}",
-      ".mk-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;transition:transform .12s ease,box-shadow .12s ease}",
-      ".mk-card:hover{transform:translateY(-2px);box-shadow:0 5px 14px rgba(0,0,0,.12)}",
-      ".mk-cover{position:relative;width:100%!important;height:136px!important;background-color:var(--dsw-alias-bg-base);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dsw-alias-label-secondary)}",
-      ".mk-cover-img{position:absolute;inset:0;background-size:cover;background-position:center 28%;background-repeat:no-repeat}",
-      ".mk-cover-fallback{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-2))}",
-      ".mk-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}",
+      ".mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:12px;width:100%}",
+      ".mk-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;overflow:hidden;background:var(--mm-card-bg);display:flex;flex-direction:column;box-shadow:var(--mm-shadow-sm);outline:none;transition:transform .2s var(--mm-ease-spring),box-shadow .2s var(--mm-ease-spring),border-color .18s var(--mm-ease-spring)}",
+      ".mk-card:hover{transform:translateY(-2px);border-color:var(--mm-brand-border);box-shadow:var(--mm-shadow-md)}",
+      ".mk-card.is-enabled{border-color:var(--mm-brand-border);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent),var(--mm-shadow-sm)}",
+      ".mk-card.is-enabled:hover{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent),var(--mm-shadow-md)}",
+      ".mk-card-open{cursor:pointer}",
+      ".mk-card-open:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".mk-cover{position:relative;overflow:hidden;width:100%!important;height:136px!important;background-color:var(--mm-matte-bg);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:600;color:var(--dsw-alias-label-secondary)}",
+      ".mk-cover-img{position:absolute;inset:0;background-size:cover;background-position:center 28%;background-repeat:no-repeat;transition:transform .34s var(--mm-ease-spring);will-change:transform}",
+      ".mk-card:hover .mk-cover-img{transform:scale(1.04)}",
+      ".mk-cover-fallback{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-2))}",
+      ".mk-body{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}",
       ".mk-title{display:flex;align-items:center;justify-content:space-between;gap:8px}",
       ".mk-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".mk-meta{font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".mk-desc{font-size:12px;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+      ".mk-desc{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".mk-chips{display:flex;gap:4px;flex-wrap:wrap}",
-      ".mk-chip{font-size:10px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border-radius:999px;padding:1px 8px}",
-      ".mk-progress-wrap{display:flex;flex-direction:column;gap:3px}",
-      ".mk-progress{height:4px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}",
-      ".mk-progress-bar{height:100%;background:var(--dsw-alias-brand-primary);border-radius:999px;transition:width .3s ease}",
-      ".mk-progress-text{font-size:10px;color:var(--dsw-alias-label-secondary)}",
+      ".mk-chip{font-size:10px;color:var(--dsw-alias-label-secondary);background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 60%,transparent);border-radius:999px;padding:1px 8px}",
+      // Progress bar with sheen shimmer
+      ".mk-progress-wrap{display:flex;flex-direction:column;gap:4px}",
+      ".mk-progress{height:5px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}",
+      ".mk-progress-bar{position:relative;overflow:hidden;height:100%;background:var(--dsw-alias-brand-primary);border-radius:999px;transition:width .3s var(--mm-ease-spring)}",
+      '.mk-progress-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--dsw-alias-label-primary-foreground) 40%,transparent) 50%,transparent 100%);transform:translateX(-100%);animation:mk-sheen 1.5s ease-in-out infinite}',
+      "@keyframes mk-sheen{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}",
+      ".mk-progress-text{font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}",
       ".mk-progress-unknown{width:35%;animation:mk-slide 1.2s ease-in-out infinite}",
       "@keyframes mk-slide{0%{margin-left:0}50%{margin-left:65%}100%{margin-left:0}}",
-      ".mk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}",
-      ".mk-acts button{padding:3px 12px;font-size:12px;border-radius:6px}",
-      ".mk-acts button.mk-danger:hover{border-color:#e5484d;color:#e5484d}",
-      ".mk-empty{width:100%;color:var(--dsw-alias-label-secondary);padding:20px;text-align:center;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;font-size:12px}",
-      ".mk-card-open{cursor:pointer}",
+      ".mk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;transition:opacity .16s var(--mm-ease-spring)}",
+      ".mk-acts button{padding:3px 11px;font-size:12px;border-radius:7px}",
+      ".mk-acts button.mk-danger:hover:not(:disabled){border-color:var(--mm-danger);color:var(--mm-danger);background:var(--mm-danger-soft)}",
+      ".mk-empty{width:100%;color:var(--dsw-alias-label-secondary);padding:24px 16px;text-align:center;border:1px dashed var(--dsw-alias-border-l1);border-radius:12px;background:var(--mm-subtle-bg);font-size:12px;box-sizing:border-box}",
+      "@media (hover:hover){.mk-card .mk-acts,.meme-panel .meme-card .acts{opacity:.82}.mk-card:hover .mk-acts,.mk-card:focus-within .mk-acts,.meme-panel .meme-card:hover .acts,.meme-panel .meme-card:focus-within .acts{opacity:1}}",
+      // Modals & Drag-and-drop Upload Dropzone
+      ".meme-modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.46);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;animation:mm-mask-in .16s ease-out}",
+      "@keyframes mm-mask-in{from{opacity:0}to{opacity:1}}",
+      ".meme-modal{background:var(--dsw-alias-bg-layer-1);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 92%,transparent);border-radius:16px;padding:18px;width:360px;max-width:100%;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);display:flex;flex-direction:column;gap:11px;animation:mm-modal-in .2s var(--mm-ease-spring)}",
+      "@keyframes mm-modal-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}",
+      ".meme-modal h3{margin:0;font-size:15px;font-weight:600}",
+      ".meme-modal p{margin:0;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
+      ".meme-modal .field{display:flex;flex-direction:column;gap:5px}",
+      ".meme-modal input[type=text],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}",
+      ".meme-modal .field label{font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
+      ".meme-modal .hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
+      ".meme-modal .field.bad label{color:var(--mm-danger)}",
+      ".meme-modal .field.bad input[type=text]{border-color:var(--mm-danger)}",
+      ".meme-modal .modal-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}",
+      ".meme-modal .modal-acts button{padding:6px 14px}",
       ".meme-modal-head{display:flex;align-items:flex-start;gap:8px;margin:-4px -4px 0 0}",
       ".meme-modal-head h3{flex:1;margin:0}",
-      ".meme-panel .meme-x{flex:none;border:none;background:transparent;cursor:pointer;font-size:18px;line-height:1;padding:2px 8px;border-radius:6px;color:var(--dsw-alias-label-secondary)}",
-      ".meme-panel .meme-x:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-color:transparent}",
-      ".mk-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:300px;overflow:auto;padding:2px}",
-      ".mk-preview a{display:block;height:84px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background-size:contain;background-position:center;background-repeat:no-repeat;background-color:var(--dsw-alias-bg-base)}",
+      ".meme-panel .meme-x{flex:none;border:none;background:transparent;cursor:pointer;font-size:18px;line-height:1;padding:3px 8px;border-radius:8px;color:var(--dsw-alias-label-secondary)}",
+      ".meme-panel .meme-x:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-color:transparent}",
+      // Upload dropzone
+      ".mm-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px 14px;border:1.5px dashed color-mix(in srgb,var(--dsw-alias-border-l1) 80%,var(--dsw-alias-label-secondary));border-radius:12px;background:var(--mm-subtle-bg);text-align:center;cursor:pointer;outline:none;transition:border-color .18s var(--mm-ease-spring),background .18s var(--mm-ease-spring),transform .18s var(--mm-ease-spring),box-shadow .18s var(--mm-ease-spring)}",
+      ".mm-dropzone:hover{border-color:var(--mm-brand-border);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 5%,var(--mm-subtle-bg))}",
+      ".mm-dropzone:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".mm-dropzone.has-file{padding:8px;border-style:solid;border-color:var(--dsw-alias-border-l1)}",
+      ".mm-dropzone.is-dragover{border-color:var(--dsw-alias-brand-primary);border-style:dashed;background:var(--mm-brand-soft);transform:scale(1.015);box-shadow:0 0 0 4px var(--mm-brand-softer)}",
+      ".mm-dropzone-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.45}",
+      // Preview grid & directory browser list
+      ".mk-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:300px;overflow:auto;padding:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".mk-preview a{display:block;height:84px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background-size:contain;background-position:center;background-repeat:no-repeat;background-color:var(--mm-matte-bg);transition:border-color .15s var(--mm-ease-spring),transform .16s var(--mm-ease-spring)}",
+      ".mk-preview a:hover{border-color:var(--dsw-alias-brand-primary);transform:translateY(-1px) scale(1.03)}",
+      ".mm-dir-list{height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:4px;background:var(--mm-subtle-bg);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".mm-dir-list button{text-align:left;padding:6px 10px;font-size:13px;border-color:transparent;background:transparent}",
+      ".mm-dir-list button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l1)}",
+      ".mk-preview::-webkit-scrollbar,.mm-dir-list::-webkit-scrollbar,.meme-panel .pack-dd-menu::-webkit-scrollbar{width:6px;height:6px}",
+      ".mk-preview::-webkit-scrollbar-track,.mm-dir-list::-webkit-scrollbar-track,.meme-panel .pack-dd-menu::-webkit-scrollbar-track{background:transparent}",
+      ".mk-preview::-webkit-scrollbar-thumb,.mm-dir-list::-webkit-scrollbar-thumb,.meme-panel .pack-dd-menu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}",
+      // Footer
       ".meme-panel .meme-footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".meme-panel .meme-footer a{color:var(--dsw-alias-brand-primary);text-decoration:none;white-space:nowrap}",
-      ".meme-panel .meme-footer a:hover{text-decoration:underline}"
+      ".meme-panel .meme-footer a:hover{text-decoration:underline}",
+      // Reduced motion for panel
+      "@media (prefers-reduced-motion:reduce){.meme-panel .notice,.mk-tab-pane,.meme-modal-mask,.meme-modal,.mk-progress-unknown,.mk-progress-bar::after{animation:none!important}.meme-panel .switch,.meme-panel .switch::after,.meme-panel button,.meme-panel input,.meme-panel select,.meme-panel textarea,.meme-panel .mk-tab,.mk-card,.mk-cover-img,.meme-panel .meme-card,.meme-panel .meme-thumb,.mk-progress-bar,.mk-acts,.meme-panel .acts,.mm-dropzone,.mk-preview a{transition:none!important}.mk-card:hover,.mk-card:hover .mk-cover-img,.meme-panel .meme-card:hover,.meme-panel .meme-card:hover .meme-thumb,.meme-panel button:active:not(:disabled),.mm-dropzone.is-dragover,.mk-preview a:hover{transform:none!important}}"
     ].join("");
     var PICKER_CSS = [
-      ".meme-trigger{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;cursor:pointer;color:var(--dsw-alias-label-secondary);background:transparent;border:none;line-height:1;outline:none;transition:background .12s,color .12s}",
+      ".meme-trigger{" + SHARED_TOKENS + ";display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;cursor:pointer;color:var(--dsw-alias-label-secondary);background:transparent;border:none;line-height:1;outline:none;transition:background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),transform .14s var(--mm-ease-spring),box-shadow .16s var(--mm-ease-spring)}",
+      ".meme-trigger svg{display:block;transition:transform .22s var(--mm-ease-bounce)}",
       ".meme-trigger:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}",
-      ".meme-trigger.active{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}",
-      ".meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary)}",
-      ".meme-picker .mp-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28);overflow:hidden;transform-origin:50% 100%;will-change:opacity,transform;backface-visibility:hidden}",
+      ".meme-trigger:hover svg{transform:scale(1.12) rotate(-7deg)}",
+      ".meme-trigger:active{transform:scale(.9)}",
+      ".meme-trigger:focus-visible{box-shadow:var(--mm-ring)}",
+      ".meme-trigger.active{color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,transparent),0 0 0 3px var(--mm-brand-softer)}",
+      ".meme-trigger.active svg{transform:scale(1.06) rotate(4deg)}",
+      ".meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary);" + SHARED_TOKENS + "}",
+      ".meme-picker .mp-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--mm-glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 92%,transparent);border-radius:16px;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);overflow:hidden;transform-origin:50% 100%;will-change:opacity,transform;backface-visibility:hidden}",
       ".meme-picker.mp-pre .mp-body{opacity:0}",
       ".meme-picker.mp-pre{pointer-events:none}",
-      ".meme-picker.mp-in .mp-body{animation:mp-picker-in .16s cubic-bezier(.2,.8,.2,1)}",
+      ".meme-picker.mp-in .mp-body{animation:mp-picker-in .18s var(--mm-ease-spring)}",
       ".meme-picker.mp-out{pointer-events:none}",
       ".meme-picker.mp-out .mp-body{animation:mp-picker-out .12s ease-in forwards}",
-      "@keyframes mp-picker-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
-      "@keyframes mp-picker-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px)}}",
-      "@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body{animation:none}}",
+      "@keyframes mp-picker-in{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:none}}",
+      "@keyframes mp-picker-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px) scale(.985)}}",
       ".meme-picker .mp-head{display:flex;gap:6px;align-items:center;flex:none}",
-      ".meme-picker .mp-search{flex:1 1 auto;min-width:0;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 9px;font-size:12px;outline:none;transition:border-color .12s ease}",
-      ".meme-picker .mp-search:focus{border-color:var(--dsw-alias-brand-primary)}",
-      ".meme-picker .mp-clear{flex:none;padding:4px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:11px}",
-      ".meme-picker .mp-clear:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}",
-      ".meme-picker .mp-count{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap}",
-      ".meme-picker .mp-toggle{flex:none}",
-      ".meme-picker .mp-toggle .caret{margin-left:4px;font-size:9px;line-height:1;opacity:.75}",
-      ".meme-picker .mp-filters{flex:none;display:flex;flex-direction:column;gap:6px;max-height:min(168px,32vh);overflow-y:auto}",
-      ".meme-picker .mp-filter-row{display:flex;gap:4px;align-items:flex-start;flex-wrap:wrap}",
-      ".meme-picker .mp-filter-label{flex:none;width:26px;font-size:11px;line-height:21px;color:var(--dsw-alias-label-secondary)}",
-      ".meme-picker .mp-tag{padding:3px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);cursor:pointer;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;flex:none;transition:background .12s,color .12s,border-color .12s}",
-      ".meme-picker .mp-tag:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}",
-      ".meme-picker .mp-tag.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-layer-1)}",
-      ".meme-picker .mp-tag .n{opacity:.65;margin-left:3px;font-size:10px}",
-      ".meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;gap:8px;padding:2px}",
-      ".meme-picker .mp-cell{width:76px;height:76px;flex:0 0 76px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;overflow:hidden;cursor:pointer;background-color:var(--dsw-alias-bg-layer-2);background-size:cover;background-position:center center;background-repeat:no-repeat;padding:0;display:block;transition:border-color .12s,transform .12s,box-shadow .12s}",
-      ".meme-picker .mp-cell:hover{border-color:var(--dsw-alias-brand-primary);transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.15)}",
+      ".meme-picker .mp-search{flex:1 1 auto;min-width:0;background:var(--mm-subtle-bg);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:5px 10px;font-size:12px;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}",
+      ".meme-picker .mp-search:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}",
+      ".meme-picker .mp-search:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-picker .mp-clear{flex:none;padding:4px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:11px;outline:none;transition:border-color .14s var(--mm-ease-spring),color .14s var(--mm-ease-spring),background .14s var(--mm-ease-spring),transform .12s var(--mm-ease-spring)}",
+      ".meme-picker .mp-clear:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--mm-brand-softer)}",
+      ".meme-picker .mp-clear:active{transform:scale(.94)}",
+      ".meme-picker .mp-clear:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-picker .mp-count{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums}",
+      ".meme-picker .mp-toggle{flex:none;display:inline-flex;align-items:center}",
+      ".meme-picker .mp-toggle .caret{display:inline-block;margin-left:4px;font-size:9px;line-height:1;opacity:.75;transition:transform .2s var(--mm-ease-spring)}",
+      ".meme-picker .mp-toggle.open .caret{transform:rotate(180deg)}",
+      ".meme-picker .mp-filters{flex:none;display:flex;flex-direction:column;gap:6px;max-height:min(168px,32vh);overflow-y:auto;padding:7px 8px;border-radius:11px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent);animation:mp-filters-in .18s var(--mm-ease-spring);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      "@keyframes mp-filters-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}",
+      ".meme-picker .mp-filter-row{display:flex;gap:5px;align-items:flex-start;flex-wrap:wrap}",
+      ".meme-picker .mp-filter-label{flex:none;width:28px;font-size:11px;line-height:22px;color:var(--dsw-alias-label-secondary)}",
+      ".meme-picker .mp-tag{padding:3px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);cursor:pointer;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 65%,transparent);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;flex:none;outline:none;transition:background .14s var(--mm-ease-spring),color .14s var(--mm-ease-spring),border-color .14s var(--mm-ease-spring),transform .12s var(--mm-ease-spring),box-shadow .14s var(--mm-ease-spring)}",
+      ".meme-picker .mp-tag:hover{border-color:var(--mm-brand-border);color:var(--dsw-alias-label-primary);background:var(--mm-brand-softer)}",
+      ".meme-picker .mp-tag:active{transform:scale(.94)}",
+      ".meme-picker .mp-tag:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-picker .mp-tag.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 2px 6px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}",
+      ".meme-picker .mp-tag .n{opacity:.72;margin-left:3px;font-size:10px;font-variant-numeric:tabular-nums}",
+      ".meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".meme-picker .mp-grid::-webkit-scrollbar,.meme-picker .mp-filters::-webkit-scrollbar{width:6px;height:6px}",
+      ".meme-picker .mp-grid::-webkit-scrollbar-track,.meme-picker .mp-filters::-webkit-scrollbar-track{background:transparent}",
+      ".meme-picker .mp-grid::-webkit-scrollbar-thumb,.meme-picker .mp-filters::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}",
+      ".meme-picker .mp-grid::-webkit-scrollbar-thumb:hover,.meme-picker .mp-filters::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 48%,transparent)}",
+      ".meme-picker .mp-cell{position:relative;width:76px;height:76px;flex:0 0 76px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 85%,transparent);border-radius:12px;overflow:hidden;cursor:pointer;background-color:var(--mm-matte-bg);background-size:cover,12px 12px;background-position:center center,0 0;background-repeat:no-repeat,repeat;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent);padding:0;display:block;outline:none;transition:border-color .15s var(--mm-ease-spring),transform .18s var(--mm-ease-spring),box-shadow .18s var(--mm-ease-spring)}",
+      ".meme-picker .mp-cell:hover{border-color:var(--dsw-alias-brand-primary);transform:translateY(-2px) scale(1.04);box-shadow:var(--mm-shadow-md);z-index:1}",
+      ".meme-picker .mp-cell:active{transform:scale(.92);transition-duration:70ms}",
+      ".meme-picker .mp-cell:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring);transform:translateY(-2px) scale(1.04);z-index:1}",
       ".meme-picker .mp-empty{color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}",
-      ".meme-picker .mp-hover{position:fixed;z-index:2147482000;width:176px;pointer-events:none;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.32);display:flex;flex-direction:column;gap:6px}",
-      ".meme-picker .mp-hover-img{width:144px;height:144px;margin:0 auto;border-radius:8px;background-color:var(--dsw-alias-bg-base);background-size:contain;background-position:center center;background-repeat:no-repeat}",
-      ".meme-picker .mp-hover-tag{align-self:flex-start;font-size:10px;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-radius:999px;padding:1px 8px}",
-      ".meme-picker .mp-hover-cap{font-size:12px;line-height:1.45;max-height:3.9em;overflow:hidden;word-break:break-word}",
-      ".meme-picker .mp-hover-file{font-size:10px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      // Loading shimmer state
+      ".meme-picker .mp-loading{display:flex;flex-direction:column;gap:8px;padding:2px 0}",
+      ".meme-picker .mp-skeleton-grid{display:flex;flex-wrap:wrap;gap:8px;padding:2px}",
+      ".meme-picker .mp-skeleton{width:76px;height:76px;flex:0 0 76px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 65%,transparent);background:linear-gradient(110deg,var(--mm-subtle-bg) 30%,color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--mm-subtle-bg)) 50%,var(--mm-subtle-bg) 70%);background-size:220% 100%;animation:mp-shimmer 1.3s ease-in-out infinite}",
+      "@keyframes mp-shimmer{0%{background-position:120% 0}100%{background-position:-100% 0}}",
+      ".meme-picker .mp-loading-text{font-size:11px;color:var(--dsw-alias-label-secondary);text-align:center;padding-bottom:2px}",
+      // Hover preview (keep .mp-hover un-transformed so alignPreviewElement measures exact geometry)
+      ".meme-picker .mp-hover{position:fixed;z-index:2147482000;width:176px;pointer-events:none}",
+      ".meme-picker .mp-hover-card{box-sizing:border-box;width:100%;background:var(--mm-glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 92%,transparent);border-radius:14px;padding:8px;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);display:flex;flex-direction:column;gap:6px;animation:mp-hover-in .15s var(--mm-ease-spring)}",
+      "@keyframes mp-hover-in{from{opacity:0;transform:scale(.94) translateY(3px)}to{opacity:1;transform:none}}",
+      ".meme-picker .mp-hover-img{width:144px;height:144px;margin:0 auto;border-radius:10px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent);background-color:var(--mm-matte-bg);background-size:contain,12px 12px;background-position:center center,0 0;background-repeat:no-repeat,repeat}",
+      ".meme-picker .mp-hover-tag{align-self:flex-start;font-size:10px;font-weight:500;color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);border-radius:999px;padding:1px 8px}",
+      ".meme-picker .mp-hover-cap{font-size:12px;font-weight:500;line-height:1.45;color:var(--dsw-alias-label-primary);max-height:3.9em;overflow:hidden;word-break:break-word}",
+      ".meme-picker .mp-hover-file{font-size:10px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}",
+      // Reduced motion for picker & trigger
+      "@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body,.meme-picker .mp-filters,.meme-picker .mp-hover-card,.meme-picker .mp-skeleton{animation:none!important}.meme-trigger,.meme-trigger svg,.meme-picker .mp-search,.meme-picker .mp-clear,.meme-picker .mp-toggle .caret,.meme-picker .mp-tag,.meme-picker .mp-cell{transition:none!important}.meme-trigger:hover svg,.meme-trigger:active,.meme-trigger.active svg,.meme-picker .mp-cell:hover,.meme-picker .mp-cell:active,.meme-picker .mp-cell:focus-visible,.meme-picker .mp-tag:active,.meme-picker .mp-clear:active{transform:none!important}}"
     ].join("");
-    var ZOOM_CSS = 'img[data-meme-img],[data-slot="conversation.chat.node"] img{cursor:zoom-in}' + INTERACTIVE_IMG_SEL.split(",").map((s) => '[data-slot="conversation.chat.node"] ' + s + " img{cursor:inherit}").join("");
+    var ZOOM_CSS = [
+      'img[data-meme-img],[data-slot="conversation.chat.node"] img{cursor:zoom-in}',
+      INTERACTIVE_IMG_SEL.split(",").map((s) => '[data-slot="conversation.chat.node"] ' + s + " img{cursor:inherit}").join(""),
+      // Chat bubble decorated sticker entrance & subtle tactile hover
+      "img[data-meme-img]{border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.1);transition:transform .2s cubic-bezier(0.22,1,0.36,1),box-shadow .2s cubic-bezier(0.22,1,0.36,1);animation:meme-chat-in .24s cubic-bezier(0.22,1,0.36,1) both}",
+      "img[data-meme-img]:hover{transform:translateY(-2px) scale(1.025);box-shadow:0 8px 22px rgba(0,0,0,.16)}",
+      "@keyframes meme-chat-in{from{opacity:0;transform:translateY(4px) scale(.94)}to{opacity:1;transform:none}}",
+      // Fullscreen lightbox entrance & pill badge
+      '[data-meme-zoom="1"]{animation:mm-zoom-bg-in .18s ease-out}',
+      '[data-meme-zoom-img="1"]{animation:mm-zoom-img-in .22s cubic-bezier(0.22,1,0.36,1)}',
+      "@keyframes mm-zoom-bg-in{from{opacity:0}to{opacity:1}}",
+      "@keyframes mm-zoom-img-in{from{opacity:0;scale:.92}to{opacity:1;scale:1}}",
+      '[data-meme-zoom-badge="1"]{font-variant-numeric:tabular-nums;letter-spacing:.02em}',
+      '@media (prefers-reduced-motion:reduce){img[data-meme-img],[data-meme-zoom="1"],[data-meme-zoom-img="1"]{animation:none!important;transition:none!important}img[data-meme-img]:hover{transform:none!important}}'
+    ].join("");
     var LAYOUT_CSS = '[data-meme-layout="stacked"]{display:flex;flex-direction:column;align-items:flex-start;gap:6px}[data-meme-layout="stacked"][data-chat-flow-kind="user"],[data-meme-layout="stacked"][data-chat-flow-kind="steering"]{align-items:flex-end}';
 
     // src/client/decorator/observer.js
@@ -805,7 +958,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               img.alt = hit[0].slice(0, 60);
               img.title = hit[0].slice(0, 60);
               img.dataset.memeImg = foldCaption(hit[1]);
-              img.style.cssText = "max-width:180px;max-height:180px;border-radius:10px;display:block;margin:8px 0";
+              img.style.cssText = "max-width:180px;max-height:180px;border-radius:12px;display:block;margin:8px 0";
               img.loading = "lazy";
               img.decoding = "async";
               frag.appendChild(img);
@@ -1461,8 +1614,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         const snap = react_default.useSyncExternalStore(store.subscribe, store.get);
         const open = !!(snap && snap.open);
         return react_default.createElement("button", {
+          type: "button",
           className: open ? "meme-trigger active" : "meme-trigger",
           title: "表情包",
+          "aria-label": "表情包",
+          "aria-expanded": open ? "true" : "false",
           onClick: (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -1478,6 +1634,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
 
     // src/client/picker/MemeBoard.js
     var memoize = (Component) => typeof react_default.memo === "function" ? react_default.memo(Component) : Component;
+    var SKELETON_CELLS = Array.from({ length: 12 }, (_, i) => i);
+    var matteStickerBg = (url) => {
+      const img = cssUrl(url);
+      return img ? img + ", var(--mm-matte-check)" : "var(--mm-matte-check)";
+    };
     var viewportSize = (what) => {
       try {
         const root = document.documentElement;
@@ -1487,16 +1648,30 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         return 0;
       }
     };
-    function PickerGridInner({ cells, cellKeys, onPick, onCellEnter, onCellLeave }) {
+    function PickerGridInner({ cells, cellKeys, onPick, onCellEnter, onCellLeave, onCellBlur }) {
       const h = react_default.createElement;
       return h("div", { className: "mp-grid" }, cells.map((m, i) => h("div", {
         key: cellKeys[i],
         className: "mp-cell",
+        role: "button",
+        tabIndex: 0,
+        "aria-label": m.caption || m.file_name || "表情包",
         // 刻意不给 title：避免原生 tooltip 压在悬浮预览之上
         onClick: (e) => onPick(m, e),
+        onKeyDown: (e) => {
+          if (!e || e.key !== "Enter" && e.key !== " ") return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          onPick(m, e);
+        },
         onPointerEnter: (e) => onCellEnter(m, e),
         onPointerLeave: onCellLeave,
-        style: { backgroundImage: cssUrl(absAppPath(m.url)) }
+        onFocus: (e) => {
+          if (typeof onCellEnter === "function") onCellEnter(m, e);
+        },
+        onBlur: (e) => {
+          if (typeof onCellBlur === "function") onCellBlur(e);
+        },
+        style: { backgroundImage: matteStickerBg(absAppPath(m.url)) }
       })));
     }
     var PickerGrid = memoize(PickerGridInner);
@@ -1553,10 +1728,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             top: (hover.cellRect ? hover.cellRect.top - 2 : 0) + "px"
           }
         },
-        h("div", { className: "mp-hover-img", style: { backgroundImage: cssUrl(absAppPath(hover.meme.url)) } }),
-        hover.meme.tag ? h("span", { className: "mp-hover-tag" }, tagZh(hover.meme.tag)) : null,
-        h("div", { className: "mp-hover-cap" }, hover.meme.caption || hover.meme.file_name),
-        hover.meme.caption ? h("div", { className: "mp-hover-file" }, hover.meme.file_name) : null
+        h(
+          "div",
+          { className: "mp-hover-card" },
+          h("div", { className: "mp-hover-img", style: { backgroundImage: matteStickerBg(absAppPath(hover.meme.url)) } }),
+          hover.meme.tag ? h("span", { className: "mp-hover-tag" }, tagZh(hover.meme.tag)) : null,
+          h("div", { className: "mp-hover-cap" }, hover.meme.caption || hover.meme.file_name),
+          hover.meme.caption ? h("div", { className: "mp-hover-file" }, hover.meme.file_name) : null
+        )
       );
     }
     function MemeBoardBody(props) {
@@ -1789,6 +1968,9 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const onCellLeave = react_default.useCallback((e) => {
         if (!inKeepZone(keepRef.current, e.clientX, e.clientY)) hoverStore.set(null);
       }, [hoverStore]);
+      const onCellBlur = react_default.useCallback(() => {
+        hoverStore.set(null);
+      }, [hoverStore]);
       const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : list.concat([id]));
       const clearAll = () => {
         setQ("");
@@ -1851,11 +2033,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             hasFilter ? h("button", { type: "button", className: "mp-clear", onClick: clearAll }, "清空") : null,
             h("button", {
               type: "button",
-              className: "mp-tag mp-toggle" + (selCount ? " on" : ""),
+              className: "mp-tag mp-toggle" + (showFilters ? " open" : "") + (selCount ? " on" : ""),
               title: showFilters ? "收起筛选" : "展开筛选(按图库 / 情绪挑图)",
               "aria-expanded": showFilters ? "true" : "false",
               onClick: toggleFilters
-            }, "筛选" + (selCount ? " " + selCount : ""), h("span", { className: "caret" }, showFilters ? "▲" : "▼")),
+            }, "筛选" + (selCount ? " " + selCount : ""), h("span", { className: "caret", "aria-hidden": "true" }, "▼")),
             h("span", {
               className: "mp-count",
               title: attachedCount > 0 ? "已加入输入框,可继续点选;关闭面板后按回车一起发送" : void 0
@@ -1889,12 +2071,22 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               }, tagZh(t.tag), h("span", { className: "n" }, String(t.count))))
             ) : null
           ) : null,
-          data.memes.length === 0 ? h("div", { className: "mp-empty" }, loaded ? "还没有可发的表情包" : "加载中…") : rows.length === 0 ? h("div", { className: "mp-empty" }, "没有匹配的表情包") : h(PickerGrid, {
+          data.memes.length === 0 ? loaded ? h("div", { className: "mp-empty" }, "还没有可发的表情包") : h(
+            "div",
+            { className: "mp-loading", role: "status", "aria-label": "加载中…" },
+            h(
+              "div",
+              { className: "mp-skeleton-grid", "aria-hidden": "true" },
+              SKELETON_CELLS.map((idx) => h("div", { key: idx, className: "mp-skeleton" }))
+            ),
+            h("div", { className: "mp-loading-text" }, "加载中…")
+          ) : rows.length === 0 ? h("div", { className: "mp-empty" }, "没有匹配的表情包") : h(PickerGrid, {
             cells,
             cellKeys: gridCellKeys,
             onPick,
             onCellEnter,
-            onCellLeave
+            onCellLeave,
+            onCellBlur
           })
         ),
         h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef })
@@ -2140,9 +2332,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         setUpCaption("");
         setUpKeywords("");
       };
-      const onPickFile = (ev) => {
-        const file = ev.target.files && ev.target.files[0];
-        ev.target.value = "";
+      const acceptFile = (file) => {
         if (!file) return;
         if (!/\.(jpg|jpeg|png|gif|webp)$/i.test(file.name)) {
           setNotice("仅支持 jpg/png/gif/webp");
@@ -2169,6 +2359,15 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         upReadPromiseRef.current = pending;
         pending.catch(() => {
         });
+      };
+      const onPickFile = (ev) => {
+        const file = ev && ev.target && ev.target.files && ev.target.files[0];
+        if (ev && ev.target) ev.target.value = "";
+        acceptFile(file);
+      };
+      const onDropFile = (fileOrEvent) => {
+        const file = fileOrEvent && fileOrEvent.dataTransfer && fileOrEvent.dataTransfer.files ? fileOrEvent.dataTransfer.files[0] : fileOrEvent;
+        acceptFile(file);
       };
       const onRecognize = async () => {
         if (!upFile) {
@@ -2256,6 +2455,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         recognizing,
         fileRef,
         onPickFile,
+        onDropFile,
         onRecognize,
         onConfirmUpload
       };
@@ -2728,6 +2928,24 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
     // src/client/panel/components/Modal.js
     function Modal({ title, onClose, closeDisabled = false, showCloseButton = false, style, children }) {
       const h = react_default.createElement;
+      const onCloseRef = react_default.useRef(onClose);
+      onCloseRef.current = onClose;
+      react_default.useEffect(() => {
+        if (closeDisabled) return;
+        if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+        const onKeyDown = (e) => {
+          if (!e || e.key !== "Escape") return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          if (typeof onCloseRef.current === "function") onCloseRef.current();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+          if (typeof document.removeEventListener === "function") {
+            document.removeEventListener("keydown", onKeyDown);
+          }
+        };
+      }, [closeDisabled]);
       const handleMaskClick = () => {
         if (!closeDisabled && typeof onClose === "function") onClose();
       };
@@ -2736,12 +2954,20 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         { className: "meme-modal-mask", onClick: handleMaskClick },
         h(
           "div",
-          { className: "meme-modal", style, onClick: (e) => e.stopPropagation() },
+          {
+            className: "meme-modal",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": title || void 0,
+            style,
+            onClick: (e) => e.stopPropagation()
+          },
           showCloseButton ? h(
             "div",
             { className: "meme-modal-head" },
             h("h3", null, title),
             h("button", {
+              type: "button",
               className: "meme-x",
               title: "关闭",
               "aria-label": "关闭",
@@ -2767,7 +2993,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           ...(confirmBox.lines || []).map((line, i) => h("p", { key: i }, line)),
           h(
             "div",
-            { key: "acts", className: "row", style: { marginTop: 16 } },
+            { key: "acts", className: "modal-acts" },
+            h("button", { onClick: onClose }, "取消"),
             h("button", {
               className: "btn-primary",
               onClick: () => {
@@ -2775,8 +3002,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                 onClose();
                 if (run) run();
               }
-            }, confirmBox.confirmLabel || "确认"),
-            h("button", { onClick: onClose }, "取消")
+            }, confirmBox.confirmLabel || "确认")
           )
         ]
       });
@@ -2812,20 +3038,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             "div",
             {
               key: "entries",
-              style: {
-                height: 240,
-                overflowY: "auto",
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-                border: "1px solid var(--dsw-alias-border-l1)",
-                borderRadius: 8,
-                padding: 4
-              }
+              className: "mm-dir-list"
             },
             (browseList.entries || []).length === 0 ? h("div", { className: "empty" }, "(空目录)") : (browseList.entries || []).map((e) => h(
               "button",
-              { key: e.path, onClick: () => onBrowseTo(e.path), style: { textAlign: "left", padding: "5px 10px", fontSize: 13 } },
+              { key: e.path, onClick: () => onBrowseTo(e.path) },
               "📁 " + e.name
             ))
           ),
@@ -3066,8 +3283,19 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       return h(
         "div",
         {
-          className: "mk-card" + (onOpen ? " mk-card-open" : ""),
-          ...onOpen ? { onClick: () => onOpen(row), title: "点击打开" } : {}
+          className: "mk-card" + (onOpen ? " mk-card-open" : "") + (row.enabled ? " is-enabled" : ""),
+          ...onOpen ? {
+            tabIndex: 0,
+            onClick: () => onOpen(row),
+            onKeyDown: (e) => {
+              if (!e || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                if (typeof e.preventDefault === "function") e.preventDefault();
+                onOpen(row);
+              }
+            },
+            title: "点击打开"
+          } : {}
         },
         row.cover ? h(
           "div",
@@ -3093,9 +3321,18 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h("span", { className: "mk-name", title: row.name }, row.name),
             row.onToggle ? h("span", {
               className: "switch" + (row.enabled ? " on" : ""),
+              role: "switch",
+              tabIndex: 0,
+              "aria-checked": row.enabled ? "true" : "false",
               title: row.enabled ? "模型正在使用这个图库,点击关闭" : "点击打开:模型可以用这个图库发图",
               onClick: (e) => {
-                e.stopPropagation();
+                if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+                row.onToggle(!row.enabled);
+              },
+              onKeyDown: (e) => {
+                if (!e || e.key !== "Enter" && e.key !== " ") return;
+                if (typeof e.preventDefault === "function") e.preventDefault();
+                if (typeof e.stopPropagation === "function") e.stopPropagation();
                 row.onToggle(!row.enabled);
               }
             }) : null
@@ -3209,6 +3446,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onLoad,
       onScanPack,
       onPickFile,
+      onDropFile,
       onRecognize,
       onConfirmUpload,
       onSaveEdit,
@@ -3216,7 +3454,34 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onDeleteTag
     }) {
       const h = react_default.createElement;
+      const [dragOver, setDragOver] = react_default.useState(false);
+      react_default.useEffect(() => {
+        if (!uploadOpen) setDragOver(false);
+      }, [uploadOpen]);
       const editMemeUrl = edit ? memes.find((m) => m.path === edit.path)?.url || "" : "";
+      const shotBg = (url) => {
+        const img = cssUrl(url);
+        return img ? img + ", var(--mm-matte-check)" : "var(--mm-matte-check)";
+      };
+      const handleDragOver = (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        if (!dragOver) setDragOver(true);
+      };
+      const handleDragLeave = (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && e.currentTarget && e.relatedTarget && typeof e.currentTarget.contains === "function" && e.currentTarget.contains(e.relatedTarget)) return;
+        setDragOver(false);
+      };
+      const handleDrop = (e) => {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        setDragOver(false);
+        const file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        if (typeof onDropFile === "function") onDropFile(file);
+        else if (typeof onPickFile === "function") onPickFile({ target: { files: [file], value: "" } });
+      };
       return h(
         react_default.Fragment,
         null,
@@ -3266,11 +3531,15 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         memes.length === 0 && !busy ? h("div", { className: "empty" }, "没有匹配的表情包") : h("div", { className: "meme-grid" }, memes.map((m) => h(
           "div",
           { key: m.path, className: "meme-card" },
-          h("div", {
-            className: "meme-thumb",
-            style: { backgroundImage: cssUrl(absAppPath(m.url)) },
-            title: m.caption || m.file_name
-          }),
+          h(
+            "div",
+            { className: "meme-thumb-wrap" },
+            h("div", {
+              className: "meme-thumb",
+              style: { backgroundImage: cssUrl(absAppPath(m.url)) },
+              title: m.caption || m.file_name
+            })
+          ),
           h(
             "div",
             { className: "meta" },
@@ -3292,7 +3561,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h("div", {
               key: "shot",
               className: "meme-shot",
-              style: editMemeUrl ? { backgroundImage: cssUrl(absAppPath(editMemeUrl)) } : void 0
+              style: editMemeUrl ? { backgroundImage: shotBg(absAppPath(editMemeUrl)) } : void 0
             }),
             h(
               "div",
@@ -3335,15 +3604,41 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           title: "上传表情包",
           onClose: onCloseUpload,
           children: [
-            upFile ? h("div", {
-              key: "preview",
-              className: "meme-shot",
-              style: upPreview ? { backgroundImage: cssUrl(upPreview) } : void 0,
-              title: upFile.name
-            }) : h(
+            h(
               "div",
-              { key: "pick", className: "empty", style: { padding: "24px", border: "1px dashed var(--dsw-alias-border-l1)", borderRadius: 8 } },
-              h("button", { onClick: () => fileRef.current && fileRef.current.click() }, "选择图片")
+              {
+                key: "dropzone",
+                className: "mm-dropzone" + (dragOver ? " is-dragover" : "") + (upFile ? " has-file" : ""),
+                role: "button",
+                tabIndex: 0,
+                "aria-label": upFile ? "已选图片，拖拽或点击更换" : "拖拽图片到这里，或点击选择图片",
+                onDragEnter: handleDragOver,
+                onDragOver: handleDragOver,
+                onDragLeave: handleDragLeave,
+                onDrop: handleDrop,
+                onClick: () => fileRef.current && fileRef.current.click(),
+                onKeyDown: (e) => {
+                  if (!e || e.key !== "Enter" && e.key !== " ") return;
+                  if (typeof e.preventDefault === "function") e.preventDefault();
+                  if (fileRef.current) fileRef.current.click();
+                }
+              },
+              upFile ? h("div", {
+                className: "meme-shot",
+                style: upPreview ? { backgroundImage: shotBg(upPreview) } : void 0,
+                title: upFile.name
+              }) : h(
+                react_default.Fragment,
+                null,
+                h("button", {
+                  type: "button",
+                  onClick: (e) => {
+                    if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+                    if (fileRef.current) fileRef.current.click();
+                  }
+                }, "选择图片"),
+                h("div", { className: "mm-dropzone-hint" }, dragOver ? "松开鼠标即可导入图片" : "拖拽图片到这里，或点击选择")
+              )
             ),
             h(
               "div",
@@ -3536,6 +3831,19 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onSaveAgentsMd
     }) {
       const h = react_default.createElement;
+      const switchEl = (checked, title, onToggle) => h("span", {
+        className: "switch" + (checked ? " on" : ""),
+        role: "switch",
+        tabIndex: 0,
+        "aria-checked": checked ? "true" : "false",
+        title,
+        onClick: () => onToggle(!checked),
+        onKeyDown: (e) => {
+          if (!e || e.key !== "Enter" && e.key !== " ") return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          onToggle(!checked);
+        }
+      });
       const recognizeProviderOptions = () => {
         const opts = [h("option", { key: "", value: "" }, recognizeDefault ? "跟随默认（" + recognizeDefault.provider + " / " + recognizeDefault.model + "）" : "跟随默认")];
         for (const p of recognizeProviders) {
@@ -3645,253 +3953,361 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             )
           ]
         }) : null,
-        h("div", { className: "section-title" }, "图库目录源"),
         h(
           "div",
-          { className: "row", style: { width: "100%" } },
+          { className: "mm-settings-groups" },
+          // 视觉卡片 (3) 图库源与识图（DOM 首位，确保 dirMode 仍为首个 <select>）
           h(
-            "select",
-            {
-              value: dirMode,
-              onChange: (e) => onPickDirMode(e.target.value),
-              title: "自动 = 内置多镜像竞速;镜像源 = 只走国内加速节点;官方源 = 只直连 GitHub",
-              style: { flex: 1, minWidth: 160 }
-            },
-            h("option", { value: "auto" }, "自动(内置多镜像,推荐)"),
-            h("option", { value: "official" }, "官方源(GitHub 直连)"),
-            h("option", { value: "mirror" }, "镜像源(国内加速)"),
-            h("option", { value: "custom" }, "自定义地址…")
-          )
-        ),
-        dirMode === "custom" ? h(
-          "div",
-          { className: "row", style: { width: "100%" } },
-          h("input", {
-            type: "text",
-            value: dirDraft,
-            maxLength: 500,
-            placeholder: "https://…/catalog.json(自定义图库目录清单地址)",
-            onChange: (e) => {
-              dirDraftTouched.current = true;
-              setDirDraft(e.target.value);
-            },
-            onKeyDown: (e) => {
-              if (e.key === "Enter") onSaveRemoteDirUrl(dirDraft);
-            },
-            style: { flex: 1, minWidth: 160 }
-          }),
-          h("button", { className: "btn-primary", onClick: () => onSaveRemoteDirUrl(dirDraft) }, "保存")
-        ) : null,
-        h("div", { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } }, dirSourceStatus),
-        h("div", { className: "section-title" }, "扫描目录"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
-          h("input", { type: "text", value: packsDirInput, onChange: (e) => setPacksDirInput(e.target.value), placeholder: "自动扫描含 index.db 的子文件夹", style: { flex: 1, minWidth: 160 } }),
-          h("button", { onClick: onPickDir }, "选择目录"),
-          h("button", { className: "btn-primary", onClick: () => onSavePacksDir() }, "保存")
-        ),
-        h("div", { className: "section-title" }, "发送方式"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
+            "section",
+            { className: "mm-settings-group mm-group-source", "data-settings-group": "source" },
+            h(
+              "div",
+              { className: "mm-group-head" },
+              h("h4", { className: "mm-group-title" }, "图库源与识图"),
+              h("span", { className: "mm-group-desc" }, "远程目录镜像、本地扫描目录与视觉识图模型")
+            ),
+            h(
+              "div",
+              { className: "mm-group-body" },
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "图库目录源"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: dirMode,
+                      onChange: (e) => onPickDirMode(e.target.value),
+                      title: "自动 = 内置多镜像竞速;镜像源 = 只走国内加速节点;官方源 = 只直连 GitHub",
+                      style: { flex: 1, minWidth: 160 }
+                    },
+                    h("option", { value: "auto" }, "自动(内置多镜像,推荐)"),
+                    h("option", { value: "official" }, "官方源(GitHub 直连)"),
+                    h("option", { value: "mirror" }, "镜像源(国内加速)"),
+                    h("option", { value: "custom" }, "自定义地址…")
+                  )
+                ),
+                dirMode === "custom" ? h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h("input", {
+                    type: "text",
+                    value: dirDraft,
+                    maxLength: 500,
+                    placeholder: "https://…/catalog.json(自定义图库目录清单地址)",
+                    onChange: (e) => {
+                      dirDraftTouched.current = true;
+                      setDirDraft(e.target.value);
+                    },
+                    onKeyDown: (e) => {
+                      if (e.key === "Enter") onSaveRemoteDirUrl(dirDraft);
+                    },
+                    style: { flex: 1, minWidth: 160 }
+                  }),
+                  h("button", { className: "btn-primary", onClick: () => onSaveRemoteDirUrl(dirDraft) }, "保存")
+                ) : null,
+                h("div", { className: "mm-setting-hint" }, dirSourceStatus)
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "扫描目录"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h("input", { type: "text", value: packsDirInput, onChange: (e) => setPacksDirInput(e.target.value), placeholder: "自动扫描含 index.db 的子文件夹", style: { flex: 1, minWidth: 160 } }),
+                  h("button", { onClick: onPickDir }, "选择目录"),
+                  h("button", { className: "btn-primary", onClick: () => onSavePacksDir() }, "保存")
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "识图模型"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h("select", {
+                    value: recognizeProvider,
+                    onChange: (e) => onPickRecognizeProvider(e.target.value),
+                    title: "识图模型提供方(provider);「跟随默认」= 用部署的默认模型",
+                    style: { flex: 1, minWidth: 0 }
+                  }, recognizeProviderOptions())
+                ),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h("select", {
+                    value: recognizeModel,
+                    onChange: (e) => setRecognizeModel(e.target.value),
+                    title: "识图使用的模型;标「支持图片」的模型才能识图",
+                    disabled: !recognizeProvider,
+                    style: { flex: 1, minWidth: 0 }
+                  }, recognizeModelOptions()),
+                  h("button", {
+                    className: "btn-primary",
+                    onClick: () => onSaveRecognizeModel(recognizeProvider, recognizeModel),
+                    style: { marginLeft: 8, flexShrink: 0 }
+                  }, "保存")
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  recognizeProvider && recognizeModel ? "AI 学图与上传识图使用 " + recognizeProvider + "/" + recognizeModel + ";两个都选「跟随默认」再保存即恢复默认" : recognizeProvider ? "再选一个模型后保存;标注「支持图片」的识图效果更好" : "跟随当前默认模型" + (recognizeDefault ? ": " + recognizeDefault.provider + " / " + recognizeDefault.model : "") + "。选支持图片的模型,识图更准"
+                )
+              )
+            )
+          ),
+          // 视觉卡片 (1) 发图与斗图策略
           h(
-            "select",
-            {
-              value: sendMode,
-              onChange: (e) => onPickSendMode(e.target.value),
-              title: "控制 AI 怎么发图:自动 = Web 配图、IM 原生图片;纯文字 = 只用文字接梗;图片 = 每次都发图",
-              style: { flex: 1, minWidth: 160 }
-            },
-            h("option", { value: "auto" }, "自动(按渠道,推荐)"),
-            h("option", { value: "text" }, "纯文字(不发图)"),
-            h("option", { value: "image" }, "图片(总是发图)")
-          )
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          sendMode === "text" ? "AI 只用文字接梗,不写 [表情: 描述] 标记,也不发表情图片" : sendMode === "image" ? "AI 每次斗图都必须把图片发出来:Web 显示图片,IM 发原生图片" : "Web 聊天显示图片;QQ/微信等 IM 聊天发原生图片"
-        ),
-        h("div", { className: "section-title" }, "QQ 发图尺寸"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
-          h("span", {
-            className: "switch" + (qqSendResize ? " on" : ""),
-            title: qqSendResize ? "点击关闭:QQ/IM 按原图发送" : "点击开启:QQ/IM 发送前缩到表情尺寸(Web 仍用原图)",
-            onClick: () => onToggleQqSendResize(!qqSendResize)
-          }),
-          h("span", { style: { fontSize: 12 } }, qqSendResize ? "缩到表情尺寸" : "原图发送"),
+            "section",
+            { className: "mm-settings-group mm-group-strategy", "data-settings-group": "strategy" },
+            h(
+              "div",
+              { className: "mm-group-head" },
+              h("h4", { className: "mm-group-title" }, "发图与斗图策略"),
+              h("span", { className: "mm-group-desc" }, "控制 AI 的发图渠道、主动频率与提示词")
+            ),
+            h(
+              "div",
+              { className: "mm-group-body" },
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "发送方式"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: sendMode,
+                      onChange: (e) => onPickSendMode(e.target.value),
+                      title: "控制 AI 怎么发图:自动 = Web 配图、IM 原生图片;纯文字 = 只用文字接梗;图片 = 每次都发图",
+                      style: { flex: 1, minWidth: 160 }
+                    },
+                    h("option", { value: "auto" }, "自动(按渠道,推荐)"),
+                    h("option", { value: "text" }, "纯文字(不发图)"),
+                    h("option", { value: "image" }, "图片(总是发图)")
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  sendMode === "text" ? "AI 只用文字接梗,不写 [表情: 描述] 标记,也不发表情图片" : sendMode === "image" ? "AI 每次斗图都必须把图片发出来:Web 显示图片,IM 发原生图片" : "Web 聊天显示图片;QQ/微信等 IM 聊天发原生图片"
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "主动发图"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: sendGear,
+                      onChange: (e) => onPickSendGear(e.target.value),
+                      title: "三档各配一套提示词;用户明确要图时不受档位限制",
+                      style: { flex: 1, minWidth: 160 }
+                    },
+                    h("option", { value: "off" }, "关闭（只在你明确要图时发）"),
+                    h("option", { value: "auto" }, "看气氛（AI 自己判断，默认）"),
+                    h("option", { value: "active" }, "活跃（发图比较频繁）"),
+                    h("option", { value: "always" }, "每轮都发（强制要求）")
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  (sendGear === "off" ? "不主动发图,只在你明确要求时发" : sendGear === "active" ? "大部分合适的回合都主动发一张,明显说正事时克制" : sendGear === "always" ? "每轮都由提示词要求发一张;图库完全不可用时才回文字" : "AI 按聊天气氛自己决定发不发") + ";切换后请新开一个会话再聊(当前会话的提示词已固定)"
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "陪伴提示词"),
+                h(
+                  "div",
+                  { className: "row" },
+                  switchEl(
+                    promptOn,
+                    promptOn ? "点击关闭:模型不再主动斗图" : "点击开启:模型主动斗图",
+                    onTogglePrompt
+                  ),
+                  h("span", { style: { fontSize: 12 } }, promptOn ? "已开启" : "已关闭"),
+                  h("button", { onClick: () => {
+                    setPromptDraft(companionPrompt || defaultPrompt);
+                    setPromptOpen(true);
+                  } }, "编辑提示词"),
+                  h(
+                    "span",
+                    { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } },
+                    companionPrompt ? "已自定义" : "使用默认"
+                  )
+                )
+              )
+            )
+          ),
+          // 视觉卡片 (2) 快捷发图与展示
           h(
-            "select",
-            {
-              value: qqSendEdge,
-              onChange: (e) => onPickQqSendEdge(Number(e.target.value)),
-              disabled: !qqSendResize,
-              title: "发送长边(px);QQ 经验区间 200-450,300 比较稳",
-              style: { width: 110, marginLeft: 8 }
-            },
-            QQ_SEND_EDGES.map((n) => h("option", { key: n, value: n }, n + " px"))
-          )
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          qqSendResizeSupported === false ? "当前环境没有可用的图片缩放组件(装 dsh-im 或 sharp 后生效),发送仍按原图" : qqSendResize ? "QQ/IM 发图前把长边缩到 " + qqSendEdge + "px,Web 聊天仍用原图;GIF 保留动画。QQ 更容易按表情渲染,平板端不会拉伸满屏" : "保持原图发送。QQ 官方机器人没有表情类型,大图会被当图片消息;打开后缩到 200-450px 更容易被识别成表情"
-        ),
-        h("div", { className: "section-title" }, "识图模型"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
-          h("select", {
-            value: recognizeProvider,
-            onChange: (e) => onPickRecognizeProvider(e.target.value),
-            title: "识图模型提供方(provider);「跟随默认」= 用部署的默认模型",
-            style: { flex: 1, minWidth: 0 }
-          }, recognizeProviderOptions())
-        ),
-        h(
-          "div",
-          { className: "row", style: { width: "100%", marginTop: 6 } },
-          h("select", {
-            value: recognizeModel,
-            onChange: (e) => setRecognizeModel(e.target.value),
-            title: "识图使用的模型;标「支持图片」的模型才能识图",
-            disabled: !recognizeProvider,
-            style: { flex: 1, minWidth: 0 }
-          }, recognizeModelOptions()),
-          h("button", {
-            className: "btn-primary",
-            onClick: () => onSaveRecognizeModel(recognizeProvider, recognizeModel),
-            style: { marginLeft: 8, flexShrink: 0 }
-          }, "保存")
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          recognizeProvider && recognizeModel ? "AI 学图与上传识图使用 " + recognizeProvider + "/" + recognizeModel + ";两个都选「跟随默认」再保存即恢复默认" : recognizeProvider ? "再选一个模型后保存;标注「支持图片」的识图效果更好" : "跟随当前默认模型" + (recognizeDefault ? ": " + recognizeDefault.provider + " / " + recognizeDefault.model : "") + "。选支持图片的模型,识图更准"
-        ),
-        h("div", { className: "section-title" }, "主动发图"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
+            "section",
+            { className: "mm-settings-group mm-group-picker", "data-settings-group": "picker" },
+            h(
+              "div",
+              { className: "mm-group-head" },
+              h("h4", { className: "mm-group-title" }, "快捷发图与展示"),
+              h("span", { className: "mm-group-desc" }, "输入框选图交互、聊天气泡排版与 IM 缩图")
+            ),
+            h(
+              "div",
+              { className: "mm-group-body" },
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "快捷发图"),
+                h(
+                  "div",
+                  { className: "row" },
+                  switchEl(
+                    pickerSendOnClick,
+                    pickerSendOnClick ? "点击关闭:点表情只放进输入框" : "点击开启:点表情直接发送",
+                    onTogglePickerSend
+                  ),
+                  h("span", { style: { fontSize: 12 } }, "点图直接发送")
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  pickerSendOnClick ? pickerAttachImage ? "点一张立即发送原图附件;担心手滑误发可以关掉这个开关" : "点一张立即发送 [表情: 描述];担心手滑误发可以关掉这个开关" : pickerAttachImage ? "点一张把原图挂进输入框,不自动发送;可以连续点多张,关面板后按回车一起发送" : "点一张只把 [表情: 描述] 放进输入框,你打完字按回车一起发送"
+                ),
+                h(
+                  "div",
+                  { className: "row", style: { marginTop: 4 } },
+                  switchEl(
+                    pickerAttachImage,
+                    pickerAttachImage ? "点击关闭:只发 [表情: 描述] 文字" : "点击开启:点图时把原图作为附件发给模型",
+                    onTogglePickerAttach
+                  ),
+                  h("span", { style: { fontSize: 12 } }, pickerAttachImage ? "点图也把原图发给 AI" : "只发文字标记")
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  pickerAttachImage ? "点图时把这张图挂进输入框附件,AI 能直接看到原图(消息里不再重复显示同一张标记图);关掉「点图直接发送」后可连续点多张" : "只把 [表情: 描述] 发给模型,AI 只能靠描述猜图"
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "表情排布"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: layoutMode,
+                      onChange: (e) => onPickLayoutMode(e.target.value),
+                      title: "图文同一条消息时怎么排:并排紧凑省纵向空间;独占一行正文按正常宽度铺开",
+                      style: { flex: 1, minWidth: 160 }
+                    },
+                    h("option", { value: "inline" }, "并排(默认,紧凑)"),
+                    h("option", { value: "stacked" }, "独占一行(正文铺开)")
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  layoutMode === "stacked" ? "表情图独占一行在上,正文按正常宽度铺开在下" : "表情图与正文并排,短消息更紧凑"
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "QQ 发图尺寸"),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  switchEl(
+                    qqSendResize,
+                    qqSendResize ? "点击关闭:QQ/IM 按原图发送" : "点击开启:QQ/IM 发送前缩到表情尺寸(Web 仍用原图)",
+                    onToggleQqSendResize
+                  ),
+                  h("span", { style: { fontSize: 12 } }, qqSendResize ? "缩到表情尺寸" : "原图发送"),
+                  h(
+                    "select",
+                    {
+                      value: qqSendEdge,
+                      onChange: (e) => onPickQqSendEdge(Number(e.target.value)),
+                      disabled: !qqSendResize,
+                      title: "发送长边(px);QQ 经验区间 200-450,300 比较稳",
+                      style: { width: 110, marginLeft: 8 }
+                    },
+                    QQ_SEND_EDGES.map((n) => h("option", { key: n, value: n }, n + " px"))
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  qqSendResizeSupported === false ? "当前环境没有可用的图片缩放组件(装 dsh-im 或 sharp 后生效),发送仍按原图" : qqSendResize ? "QQ/IM 发图前把长边缩到 " + qqSendEdge + "px,Web 聊天仍用原图;GIF 保留动画。QQ 更容易按表情渲染,平板端不会拉伸满屏" : "保持原图发送。QQ 官方机器人没有表情类型,大图会被当图片消息;打开后缩到 200-450px 更容易被识别成表情"
+                )
+              )
+            )
+          ),
+          // 视觉卡片 (4) 网络与高级
           h(
-            "select",
-            {
-              value: sendGear,
-              onChange: (e) => onPickSendGear(e.target.value),
-              title: "三档各配一套提示词;用户明确要图时不受档位限制",
-              style: { flex: 1, minWidth: 160 }
-            },
-            h("option", { value: "off" }, "关闭（只在你明确要图时发）"),
-            h("option", { value: "auto" }, "看气氛（AI 自己判断，默认）"),
-            h("option", { value: "active" }, "活跃（发图比较频繁）"),
-            h("option", { value: "always" }, "每轮都发（强制要求）")
-          )
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          (sendGear === "off" ? "不主动发图,只在你明确要求时发" : sendGear === "active" ? "大部分合适的回合都主动发一张,明显说正事时克制" : sendGear === "always" ? "每轮都由提示词要求发一张;图库完全不可用时才回文字" : "AI 按聊天气氛自己决定发不发") + ";切换后请新开一个会话再聊(当前会话的提示词已固定)"
-        ),
-        h("div", { className: "section-title" }, "快捷发图"),
-        h(
-          "div",
-          { className: "row" },
-          h("span", {
-            className: "switch" + (pickerSendOnClick ? " on" : ""),
-            title: pickerSendOnClick ? "点击关闭:点表情只放进输入框" : "点击开启:点表情直接发送",
-            onClick: () => onTogglePickerSend(!pickerSendOnClick)
-          }),
-          h("span", { style: { fontSize: 12 } }, "点图直接发送")
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          pickerSendOnClick ? pickerAttachImage ? "点一张立即发送原图附件;担心手滑误发可以关掉这个开关" : "点一张立即发送 [表情: 描述];担心手滑误发可以关掉这个开关" : pickerAttachImage ? "点一张把原图挂进输入框,不自动发送;可以连续点多张,关面板后按回车一起发送" : "点一张只把 [表情: 描述] 放进输入框,你打完字按回车一起发送"
-        ),
-        h(
-          "div",
-          { className: "row", style: { marginTop: 4 } },
-          h("span", {
-            className: "switch" + (pickerAttachImage ? " on" : ""),
-            title: pickerAttachImage ? "点击关闭:只发 [表情: 描述] 文字" : "点击开启:点图时把原图作为附件发给模型",
-            onClick: () => onTogglePickerAttach(!pickerAttachImage)
-          }),
-          h("span", { style: { fontSize: 12 } }, pickerAttachImage ? "点图也把原图发给 AI" : "只发文字标记")
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          pickerAttachImage ? "点图时把这张图挂进输入框附件,AI 能直接看到原图(消息里不再重复显示同一张标记图);关掉「点图直接发送」后可连续点多张" : "只把 [表情: 描述] 发给模型,AI 只能靠描述猜图"
-        ),
-        h("div", { className: "section-title" }, "表情排布"),
-        h(
-          "div",
-          { className: "row", style: { width: "100%" } },
-          h(
-            "select",
-            {
-              value: layoutMode,
-              onChange: (e) => onPickLayoutMode(e.target.value),
-              title: "图文同一条消息时怎么排:并排紧凑省纵向空间;独占一行正文按正常宽度铺开",
-              style: { flex: 1, minWidth: 160 }
-            },
-            h("option", { value: "inline" }, "并排(默认,紧凑)"),
-            h("option", { value: "stacked" }, "独占一行(正文铺开)")
-          )
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          layoutMode === "stacked" ? "表情图独占一行在上,正文按正常宽度铺开在下" : "表情图与正文并排,短消息更紧凑"
-        ),
-        h("div", { className: "section-title" }, "局域网访问图库"),
-        h(
-          "div",
-          { className: "row" },
-          h("span", {
-            className: "switch" + (allowLan ? " on" : ""),
-            title: allowLan ? "点击关闭:图库路由恢复只接受本机请求" : "点击开启:允许手机/平板经局域网 IP 加载表情包",
-            onClick: () => onToggleAllowLan(!allowLan)
-          }),
-          h("span", { style: { fontSize: 12 } }, allowLan ? "已允许" : "仅本机")
-        ),
-        h(
-          "div",
-          { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-          "手机/平板用电脑的局域网 IP 打开 DSH Web 时,打开它才能加载表情包;只放行 IP 字面量(域名始终拒绝),需同一 Wi-Fi 且系统防火墙放行该端口"
-        ),
-        h("div", { className: "section-title" }, "陪伴提示词"),
-        h(
-          "div",
-          { className: "row" },
-          h("span", {
-            className: "switch" + (promptOn ? " on" : ""),
-            title: promptOn ? "点击关闭:模型不再主动斗图" : "点击开启:模型主动斗图",
-            onClick: () => onTogglePrompt(!promptOn)
-          }),
-          h("span", { style: { fontSize: 12 } }, promptOn ? "已开启" : "已关闭"),
-          h("button", { onClick: () => {
-            setPromptDraft(companionPrompt || defaultPrompt);
-            setPromptOpen(true);
-          } }, "编辑提示词"),
-          h(
-            "span",
-            { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } },
-            companionPrompt ? "已自定义" : "使用默认"
-          )
-        ),
-        h("div", { className: "section-title" }, "Agent 说明(AGENTS.md)"),
-        h(
-          "div",
-          { className: "row" },
-          h("button", { onClick: onOpenAgentsMd }, "查看 / 编辑"),
-          h(
-            "span",
-            { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } },
-            "给维护插件/整理图库的 agent 看的操作说明,新开会话自动带上。市场更新插件会覆盖此文件;要长期生效的约定放 ~/.dsh/AGENTS.md(全局)"
+            "section",
+            { className: "mm-settings-group mm-group-advanced", "data-settings-group": "advanced" },
+            h(
+              "div",
+              { className: "mm-group-head" },
+              h("h4", { className: "mm-group-title" }, "网络与高级"),
+              h("span", { className: "mm-group-desc" }, "局域网图库访问与 Agent 维护说明")
+            ),
+            h(
+              "div",
+              { className: "mm-group-body" },
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "局域网访问图库"),
+                h(
+                  "div",
+                  { className: "row" },
+                  switchEl(
+                    allowLan,
+                    allowLan ? "点击关闭:图库路由恢复只接受本机请求" : "点击开启:允许手机/平板经局域网 IP 加载表情包",
+                    onToggleAllowLan
+                  ),
+                  h("span", { style: { fontSize: 12 } }, allowLan ? "已允许" : "仅本机")
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  "手机/平板用电脑的局域网 IP 打开 DSH Web 时,打开它才能加载表情包;只放行 IP 字面量(域名始终拒绝),需同一 Wi-Fi 且系统防火墙放行该端口"
+                )
+              ),
+              h(
+                "div",
+                { className: "mm-setting-item" },
+                h("div", { className: "section-title" }, "Agent 说明(AGENTS.md)"),
+                h(
+                  "div",
+                  { className: "row" },
+                  h("button", { onClick: onOpenAgentsMd }, "查看 / 编辑"),
+                  h(
+                    "span",
+                    { className: "mm-setting-hint", style: { width: "auto", flex: 1 } },
+                    "给维护插件/整理图库的 agent 看的操作说明,新开会话自动带上。市场更新插件会覆盖此文件;要长期生效的约定放 ~/.dsh/AGENTS.md(全局)"
+                  )
+                )
+              )
+            )
           )
         )
       );
@@ -4321,98 +4737,129 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         { className: "meme-panel" },
         h(
           "div",
-          { className: "mk-tabs", style: { width: "100%", marginBottom: 2 } },
-          h("button", { className: "mk-tab" + (panelTab === "library" ? " on" : ""), onClick: () => setPanelTab("library") }, "图库" + (packs.length ? " (" + packs.length + ")" : "")),
-          h("button", { className: "mk-tab" + (panelTab === "market" ? " on" : ""), onClick: () => {
-            setRootNotice("");
-            setPanelTab("market");
-          } }, "发现"),
-          h("button", { className: "mk-tab" + (panelTab === "settings" ? " on" : ""), onClick: () => setPanelTab("settings") }, "设置")
+          { className: "mk-tabs", role: "tablist", style: { width: "100%", marginBottom: 2 } },
+          h("button", {
+            type: "button",
+            role: "tab",
+            "aria-selected": panelTab === "library" ? "true" : "false",
+            className: "mk-tab" + (panelTab === "library" ? " on" : ""),
+            onClick: () => setPanelTab("library")
+          }, "图库", packs.length ? h("span", { className: "mk-tab-badge" }, "(" + packs.length + ")") : null),
+          h("button", {
+            type: "button",
+            role: "tab",
+            "aria-selected": panelTab === "market" ? "true" : "false",
+            className: "mk-tab" + (panelTab === "market" ? " on" : ""),
+            onClick: () => {
+              setRootNotice("");
+              setPanelTab("market");
+            }
+          }, "发现", discoverCards.length ? h("span", { className: "mk-tab-badge" }, String(discoverCards.length)) : null),
+          h("button", {
+            type: "button",
+            role: "tab",
+            "aria-selected": panelTab === "settings" ? "true" : "false",
+            className: "mk-tab" + (panelTab === "settings" ? " on" : ""),
+            onClick: () => setPanelTab("settings")
+          }, "设置")
         ),
-        panelTab === "library" ? packView ? h(PackDetailView, {
-          packView,
-          curPack,
-          total,
-          memeRoot,
-          memes,
-          tags,
-          q,
-          setQ,
-          tagFilter,
-          setTagFilter,
-          busy,
-          scanning,
-          notice,
-          edit,
-          setEdit,
-          uploadOpen: upload.uploadOpen,
-          setUploadOpen: upload.setUploadOpen,
-          onCloseUpload: upload.closeUploadModal,
-          upFile: upload.upFile,
-          upPreview: upload.upPreview,
-          upTag: upload.upTag,
-          setUpTag: upload.setUpTag,
-          upNewTag: upload.upNewTag,
-          setUpNewTag: upload.setUpNewTag,
-          upCaption: upload.upCaption,
-          setUpCaption: upload.setUpCaption,
-          upKeywords: upload.upKeywords,
-          setUpKeywords: upload.setUpKeywords,
-          uploading: upload.uploading,
-          recognizing: upload.recognizing,
-          fileRef: upload.fileRef,
-          onBack: () => {
-            setPackView("");
-            setRootNotice("");
-          },
-          onLoad: load,
-          onScanPack,
-          onPickFile: upload.onPickFile,
-          onRecognize: upload.onRecognize,
-          onConfirmUpload: upload.onConfirmUpload,
-          onSaveEdit,
-          onDelete,
-          onDeleteTag
-        }) : h(LibraryTab, {
-          libraryCards,
-          packId,
-          curPack,
-          packSaving,
-          uploading: upload.uploading,
-          remoteBusy,
-          importFileRef,
-          onOpenCreatePack: () => {
-            setPackDraft({ id: "pack-" + Date.now().toString(36), name: "", description: "" });
-            setPackTouched({});
-            setPackDialog("create");
-          },
-          onImportPack,
-          onExportPack,
-          onOpenSubmitPack: () => {
-            setRootNotice("");
-            setPackDialog("submit");
-          },
-          onEditPack,
-          onDeletePackPrompt,
-          onStartArchive: startArchive,
-          onStartRemote: startRemote
-        }) : null,
-        panelTab === "market" ? h(DiscoverTab, {
-          remoteQuery,
-          setRemoteQuery,
-          mkQuery,
-          remoteDir: settings.remoteDir,
-          remoteDirLoading: settings.remoteDirLoading,
-          remoteDirCached: settings.remoteDirCached,
-          remoteDirError: settings.remoteDirError,
-          discoverCards,
-          remoteBusy,
-          onReloadDir: settings.loadRemoteDir,
-          onStartArchive: startArchive,
-          onStartRemote: startRemote,
-          onOpenPreview: openPreview
-        }) : null,
-        panelTab === "settings" ? h(SettingsTab, { ...settings.settingsTabProps, onPickDir }) : null,
+        panelTab === "library" ? h(
+          "div",
+          { key: "pane-library-" + (packView || "list"), className: "mk-tab-pane" },
+          packView ? h(PackDetailView, {
+            packView,
+            curPack,
+            total,
+            memeRoot,
+            memes,
+            tags,
+            q,
+            setQ,
+            tagFilter,
+            setTagFilter,
+            busy,
+            scanning,
+            notice,
+            edit,
+            setEdit,
+            uploadOpen: upload.uploadOpen,
+            setUploadOpen: upload.setUploadOpen,
+            onCloseUpload: upload.closeUploadModal,
+            upFile: upload.upFile,
+            upPreview: upload.upPreview,
+            upTag: upload.upTag,
+            setUpTag: upload.setUpTag,
+            upNewTag: upload.upNewTag,
+            setUpNewTag: upload.setUpNewTag,
+            upCaption: upload.upCaption,
+            setUpCaption: upload.setUpCaption,
+            upKeywords: upload.upKeywords,
+            setUpKeywords: upload.setUpKeywords,
+            uploading: upload.uploading,
+            recognizing: upload.recognizing,
+            fileRef: upload.fileRef,
+            onBack: () => {
+              setPackView("");
+              setRootNotice("");
+            },
+            onLoad: load,
+            onScanPack,
+            onPickFile: upload.onPickFile,
+            onDropFile: upload.onDropFile,
+            onRecognize: upload.onRecognize,
+            onConfirmUpload: upload.onConfirmUpload,
+            onSaveEdit,
+            onDelete,
+            onDeleteTag
+          }) : h(LibraryTab, {
+            libraryCards,
+            packId,
+            curPack,
+            packSaving,
+            uploading: upload.uploading,
+            remoteBusy,
+            importFileRef,
+            onOpenCreatePack: () => {
+              setPackDraft({ id: "pack-" + Date.now().toString(36), name: "", description: "" });
+              setPackTouched({});
+              setPackDialog("create");
+            },
+            onImportPack,
+            onExportPack,
+            onOpenSubmitPack: () => {
+              setRootNotice("");
+              setPackDialog("submit");
+            },
+            onEditPack,
+            onDeletePackPrompt,
+            onStartArchive: startArchive,
+            onStartRemote: startRemote
+          })
+        ) : null,
+        panelTab === "market" ? h(
+          "div",
+          { key: "pane-market", className: "mk-tab-pane" },
+          h(DiscoverTab, {
+            remoteQuery,
+            setRemoteQuery,
+            mkQuery,
+            remoteDir: settings.remoteDir,
+            remoteDirLoading: settings.remoteDirLoading,
+            remoteDirCached: settings.remoteDirCached,
+            remoteDirError: settings.remoteDirError,
+            discoverCards,
+            remoteBusy,
+            onReloadDir: settings.loadRemoteDir,
+            onStartArchive: startArchive,
+            onStartRemote: startRemote,
+            onOpenPreview: openPreview
+          })
+        ) : null,
+        panelTab === "settings" ? h(
+          "div",
+          { key: "pane-settings", className: "mk-tab-pane" },
+          h(SettingsTab, { ...settings.settingsTabProps, onPickDir })
+        ) : null,
         rootNotice ? h("div", { className: "notice" }, rootNotice) : null,
         marketResult ? h("a", { href: marketResult, target: "_blank", rel: "noopener noreferrer" }, "打开 GitHub 投稿页") : null,
         h(

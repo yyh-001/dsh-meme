@@ -12,7 +12,8 @@ export function ConfirmDialog({ confirmBox, onClose }) {
     onClose,
     children: [
       ...(confirmBox.lines || []).map((line, i) => h('p', { key: i }, line)),
-      h('div', { key: 'acts', className: 'row', style: { marginTop: 16 } },
+      h('div', { key: 'acts', className: 'modal-acts' },
+        h('button', { onClick: onClose }, '取消'),
         h('button', {
           className: 'btn-primary',
           onClick: () => {
@@ -21,7 +22,6 @@ export function ConfirmDialog({ confirmBox, onClose }) {
             if (run) run()
           },
         }, confirmBox.confirmLabel || '确认'),
-        h('button', { onClick: onClose }, '取消'),
       ),
     ],
   })

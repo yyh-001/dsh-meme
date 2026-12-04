@@ -25,15 +25,12 @@ export function DirBrowserModal({ open, browseList, browseErr, onBrowseTo, onSel
       ),
       h('div', {
         key: 'entries',
-        style: {
-          height: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2,
-          border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, padding: 4,
-        },
+        className: 'mm-dir-list',
       },
         (browseList.entries || []).length === 0
           ? h('div', { className: 'empty' }, '(空目录)')
           : (browseList.entries || []).map((e) =>
-            h('button', { key: e.path, onClick: () => onBrowseTo(e.path), style: { textAlign: 'left', padding: '5px 10px', fontSize: 13 } },
+            h('button', { key: e.path, onClick: () => onBrowseTo(e.path) },
               '📁 ' + e.name)),
       ),
       browseErr ? h('div', { key: 'err', className: 'notice' }, browseErr) : null,

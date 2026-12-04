@@ -49,9 +49,7 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
     setUpKeywords('')
   }
 
-  const onPickFile = (ev) => {
-    const file = ev.target.files && ev.target.files[0]
-    ev.target.value = ''
+  const acceptFile = (file) => {
     if (!file) return
     if (!/\.(jpg|jpeg|png|gif|webp)$/i.test(file.name)) {
       setNotice('仅支持 jpg/png/gif/webp')
@@ -77,6 +75,19 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
     })
     upReadPromiseRef.current = pending
     pending.catch(() => {})
+  }
+
+  const onPickFile = (ev) => {
+    const file = ev && ev.target && ev.target.files && ev.target.files[0]
+    if (ev && ev.target) ev.target.value = ''
+    acceptFile(file)
+  }
+
+  const onDropFile = (fileOrEvent) => {
+    const file = fileOrEvent && fileOrEvent.dataTransfer && fileOrEvent.dataTransfer.files
+      ? fileOrEvent.dataTransfer.files[0]
+      : fileOrEvent
+    acceptFile(file)
   }
 
   const onRecognize = async () => {
@@ -143,6 +154,6 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
     upTag, setUpTag, upNewTag, setUpNewTag,
     upCaption, setUpCaption, upKeywords, setUpKeywords,
     upFile, upPreview, uploading, recognizing, fileRef,
-    onPickFile, onRecognize, onConfirmUpload,
+    onPickFile, onDropFile, onRecognize, onConfirmUpload,
   }
 }
