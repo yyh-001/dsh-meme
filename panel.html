@@ -119,7 +119,17 @@ async function load() {
   $('total').textContent = res.total + ' 张'
   const sel = $('tagFilter')
   const current = sel.value
-  sel.innerHTML = '<option value="">全部分类</option>' + tags.map((t) => '<option value="' + t + '">' + t + '</option>').join('')
+  sel.textContent = ''
+  const allOpt = document.createElement('option')
+  allOpt.value = ''
+  allOpt.textContent = '全部分类'
+  sel.appendChild(allOpt)
+  for (const t of tags) {
+    const opt = document.createElement('option')
+    opt.value = t
+    opt.textContent = t
+    sel.appendChild(opt)
+  }
   sel.value = current
   render()
 }
