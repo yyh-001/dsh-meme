@@ -1,10 +1,12 @@
 /**
- * 设置页状态、远程目录加载与 10 个即时设置保存动作 Hook（统一经由 useSettingAction）。
+ * 设置页状态、远程目录加载、可选 L4 语义检索配置与向量同步轮询、
+ * 界面语言切换、脱敏诊断报告复制，以及既有即时设置保存动作 Hook。
  */
 import React from 'react'
 import { QQ_SEND_EDGES, QQ_SEND_DEFAULT_EDGE } from '../../../shared/constants.js'
 import { REMOTE_DIR_PRESET_LABELS } from '../../../shared/mirrors.js'
-import { setMemeLayoutMode } from '../../api.js'
+import { normalizeLocaleSetting, resolveLocale } from '../../../shared/i18n.js'
+import { setMemeLayoutMode, setMemeLocale } from '../../api.js'
 import { useSettingAction } from './useSettingAction.js'
 
 const DIR_MODE_LABELS = { ...REMOTE_DIR_PRESET_LABELS, custom: '自定义地址' }
@@ -51,6 +53,38 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
   const [recognizeProviders, setRecognizeProviders] = React.useState([])
   const [recognizeDefault, setRecognizeDefault] = React.useState(null)
 
+  // v0.2.x: 语言偏好（auto / zh / en）
+  const [localeSetting, setLocaleSetting] = React.useState('auto')
+  const locale = resolveLocale(localeSetting)
+
+  // v0.2.x: 可选 L4 语义检索（Embedding）—— 默认关闭，绝不展示原始 API Key
+  const [embeddingEnabled, setEmbeddingEnabled] = React.useState(false)
+  const [embeddingBaseUrl, setEmbeddingBaseUrl] = React.useState('')
+  const [embeddingModel, setEmbeddingModel] = React.useState('')
+  const [embeddingHasApiKey, setEmbeddingHasApiKey] = React.useState(false)
+  const [embeddingApiKeyDraft, setEmbeddingApiKeyDraft] = React.useState('')
+  const [embeddingClearKey, setEmbeddingClearKey] = React.useState(false)
+  const [embeddingSaving, setEmbeddingSaving] = React.useState(false)
+  const [embeddingTesting, setEmbeddingTesting] = React.useState(false)
+  const [embeddingTestResult, setEmbeddingTestResult] = React.useState(null)
+  const [embeddingJob, setEmbeddingJob] = React.useState(null)
+  const embeddingSavedRef = React.useRef({ enabled: false, baseUrl: '', model: '', hasApiKey: false })
+  const embeddingDraftTouchedRef = React.useRef(false)
+  const embeddingJobRef = React.useRef(null)
+  embeddingJobRef.current = embeddingJob
+  const embeddingPollInFlightRef = React.useRef(false)
+
+  // v0.2.x: 脱敏诊断报告
+  const [diagnosticsBusy, setDiagnosticsBusy] = React.useState(false)
+  const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false)
+  const [diagnosticsText, setDiagnosticsText] = React.useState('')
+
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
   const applySettingsFromRoot = (res) => {
     setPromptOn(res.promptEnabled !== false)
     setSendMode(res.sendMode === 'text' || res.sendMode === 'image' ? res.sendMode : 'auto')
@@ -77,6 +111,26 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
     if (!dirDraftTouched.current) {
       setDirDraft(String(res.remoteDirUrlSetting || ''))
       setDirMode(dirModeOf(res.remoteDirUrlSetting))
+    }
+    if (typeof res.locale === 'string' && res.locale) {
+      const nextLoc = normalizeLocaleSetting(res.locale)
+      setLocaleSetting(nextLoc)
+      setMemeLocale(nextLoc)
+    }
+    if ('embeddingEnabled' in res || 'embeddingBaseUrl' in res || 'embeddingModel' in res || 'embeddingHasApiKey' in res) {
+      const saved = {
+        enabled: res.embeddingEnabled === true,
+        baseUrl: String(res.embeddingBaseUrl || ''),
+        model: String(res.embeddingModel || ''),
+        hasApiKey: res.embeddingHasApiKey === true,
+      }
+      embeddingSavedRef.current = saved
+      setEmbeddingHasApiKey(saved.hasApiKey)
+      if (!embeddingDraftTouchedRef.current) {
+        setEmbeddingEnabled(saved.enabled)
+        setEmbeddingBaseUrl(saved.baseUrl)
+        setEmbeddingModel(saved.model)
+      }
     }
   }
 
@@ -120,6 +174,36 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
 
   React.useEffect(() => { loadRemoteDir() }, [])
 
+  // 轮询 Embedding 向量同步任务进度（防并发重入、进度更新不重建定时器、卸载清理）
+  const hasRunningEmbeddingJob = !!(embeddingJob && embeddingJob.state === 'running' && embeddingJob.id)
+  React.useEffect(() => {
+    if (!hasRunningEmbeddingJob) return
+    const poll = async () => {
+      const job = embeddingJobRef.current
+      if (!mountedRef.current || !job || !job.id || job.state !== 'running') return
+      if (embeddingPollInFlightRef.current) return
+      embeddingPollInFlightRef.current = true
+      try {
+        const res = await apiPost({ op: 'embeddingJobStatus', jobId: job.id })
+        if (!mountedRef.current) return
+        if (!res || !res.ok) {
+          setEmbeddingJob((cur) => (cur ? { ...cur, state: 'error', message: (res && res.error) || '同步状态查询失败' } : null))
+          return
+        }
+        setEmbeddingJob(res)
+        if (res.state !== 'running') {
+          setRootNotice(res.message || (res.state === 'error' ? '向量同步失败' : '向量同步完成'))
+        }
+      } catch (e) {
+        /* 下一轮轮询再试 */
+      } finally {
+        embeddingPollInFlightRef.current = false
+      }
+    }
+    const timer = setInterval(poll, 800)
+    return () => clearInterval(timer)
+  }, [hasRunningEmbeddingJob])
+
   const saveRemoteDirUrl = async (value) => {
     const next = String(value == null ? '' : value).trim()
     try {
@@ -162,7 +246,7 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
     return '当前:' + (DIR_MODE_LABELS[dirMode] || dirMode)
   })()
 
-  // 10 个设置保存处理函数统一走 useSettingAction
+  // 即时设置保存处理函数统一走 useSettingAction
   const onTogglePrompt = (next) => {
     const prev = promptOn
     return runSettingAction({
@@ -266,6 +350,213 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       errorPrefix: '操作失败: ',
     })
   }
+  const onPickLocale = (nextVal) => {
+    const next = normalizeLocaleSetting(nextVal)
+    const prev = localeSetting
+    return runSettingAction({
+      payload: { op: 'setLocale', locale: next },
+      optimistic: () => { setLocaleSetting(next); setMemeLocale(next) },
+      rollback: () => { setLocaleSetting(prev); setMemeLocale(prev) },
+      onSuccess: (res) => {
+        const applied = normalizeLocaleSetting((res && res.locale) || next)
+        setLocaleSetting(applied)
+        setMemeLocale(applied)
+      },
+      requirePacksForApplyRoot: true,
+      fallbackMessage: next === 'en' ? 'Language updated' : '已更新界面语言',
+    })
+  }
+
+  // 可选 Embedding（L4）操作
+  const saveEmbeddingPayload = async ({ enabled, baseUrl, model, apiKey, clearApiKey }) => {
+    setEmbeddingSaving(true)
+    try {
+      const payload = {
+        op: 'setEmbeddingConfig',
+        enabled: !!enabled,
+        baseUrl: String(baseUrl || '').trim(),
+        model: String(model || '').trim(),
+        apiKey: clearApiKey ? '' : String(apiKey || ''),
+      }
+      if (clearApiKey) payload.clearApiKey = true
+      const res = await apiPost(payload)
+      if (!mountedRef.current) return false
+      if (!res || !res.ok) {
+        setRootNotice('保存失败: ' + ((res && res.error) || ''))
+        return false
+      }
+      const nextHasKey = typeof res.embeddingHasApiKey === 'boolean'
+        ? res.embeddingHasApiKey
+        : (clearApiKey ? false : (!!payload.apiKey || embeddingHasApiKey))
+      embeddingDraftTouchedRef.current = false
+      embeddingSavedRef.current = {
+        enabled: typeof res.embeddingEnabled === 'boolean' ? res.embeddingEnabled : !!enabled,
+        baseUrl: typeof res.embeddingBaseUrl === 'string' ? res.embeddingBaseUrl : payload.baseUrl,
+        model: typeof res.embeddingModel === 'string' ? res.embeddingModel : payload.model,
+        hasApiKey: nextHasKey,
+      }
+      setEmbeddingEnabled(embeddingSavedRef.current.enabled)
+      setEmbeddingBaseUrl(embeddingSavedRef.current.baseUrl)
+      setEmbeddingModel(embeddingSavedRef.current.model)
+      setEmbeddingHasApiKey(nextHasKey)
+      setEmbeddingApiKeyDraft('')
+      setEmbeddingClearKey(false)
+      if (Array.isArray(res.packs)) applyRoot(res)
+      setRootNotice(res.message || (embeddingSavedRef.current.enabled ? '已保存语义检索配置' : '已关闭语义检索'))
+      return true
+    } catch (e) {
+      if (mountedRef.current) setRootNotice('保存失败: ' + (e && e.message ? e.message : String(e)))
+      return false
+    } finally {
+      if (mountedRef.current) setEmbeddingSaving(false)
+    }
+  }
+
+  const onToggleEmbedding = async (next) => {
+    const prev = embeddingEnabled
+    setEmbeddingEnabled(next)
+    setEmbeddingTestResult(null)
+    if (!next) {
+      if (!embeddingSavedRef.current.enabled) {
+        embeddingDraftTouchedRef.current = false
+        return true
+      }
+      const ok = await saveEmbeddingPayload({
+        enabled: false,
+        baseUrl: embeddingBaseUrl,
+        model: embeddingModel,
+        apiKey: '',
+        clearApiKey: false,
+      })
+      if (!ok && mountedRef.current) setEmbeddingEnabled(prev)
+      return ok
+    }
+    embeddingDraftTouchedRef.current = true
+    if (embeddingBaseUrl.trim() && embeddingModel.trim()) {
+      const ok = await saveEmbeddingPayload({
+        enabled: true,
+        baseUrl: embeddingBaseUrl,
+        model: embeddingModel,
+        apiKey: embeddingApiKeyDraft,
+        clearApiKey: embeddingClearKey,
+      })
+      if (!ok && mountedRef.current) setEmbeddingEnabled(prev)
+      return ok
+    }
+    return true
+  }
+
+  const onSaveEmbedding = () => saveEmbeddingPayload({
+    enabled: embeddingEnabled,
+    baseUrl: embeddingBaseUrl,
+    model: embeddingModel,
+    apiKey: embeddingApiKeyDraft,
+    clearApiKey: embeddingClearKey,
+  })
+
+  const onTestEmbedding = async () => {
+    if (embeddingTesting) return
+    setEmbeddingTesting(true)
+    setEmbeddingTestResult(null)
+    try {
+      const payload = { op: 'testEmbedding' }
+      if (embeddingBaseUrl.trim()) payload.baseUrl = embeddingBaseUrl.trim()
+      if (embeddingModel.trim()) payload.model = embeddingModel.trim()
+      if (embeddingApiKeyDraft) payload.apiKey = embeddingApiKeyDraft
+      const res = await apiPost(payload)
+      if (!mountedRef.current) return
+      if (res && res.ok) {
+        const parts = []
+        if (res.model) parts.push(res.model)
+        if (res.dim) parts.push(res.dim + 'd')
+        if (res.latencyMs !== undefined && res.latencyMs !== null) parts.push(res.latencyMs + 'ms')
+        setEmbeddingTestResult({
+          ok: true,
+          text: res.message || ((locale === 'en' ? 'Connected' : '连通成功') + (parts.length ? ' · ' + parts.join(' · ') : '')),
+        })
+      } else {
+        setEmbeddingTestResult({
+          ok: false,
+          text: (res && (res.error || res.message)) || (locale === 'en' ? 'Connection test failed' : '连通测试失败'),
+        })
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setEmbeddingTestResult({ ok: false, text: e && e.message ? e.message : String(e) })
+      }
+    } finally {
+      if (mountedRef.current) setEmbeddingTesting(false)
+    }
+  }
+
+  const onSyncEmbeddings = async () => {
+    if (hasRunningEmbeddingJob) return
+    try {
+      const res = await apiPost({ op: 'syncEmbeddings' })
+      if (!mountedRef.current) return
+      if (!res || !res.ok) {
+        setRootNotice((locale === 'en' ? 'Vector sync failed: ' : '向量同步失败: ') + ((res && res.error) || ''))
+        return
+      }
+      setEmbeddingJob(res)
+      if (res.state !== 'running') {
+        setRootNotice(res.message || (locale === 'en' ? 'Vector sync finished' : '向量同步完成'))
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setRootNotice((locale === 'en' ? 'Vector sync failed: ' : '向量同步失败: ') + (e && e.message ? e.message : String(e)))
+      }
+    }
+  }
+
+  const writeClipboard = async (text) => {
+    try {
+      const clip = (typeof navigator !== 'undefined' && navigator && navigator.clipboard)
+        || (typeof window !== 'undefined' && window && window.navigator && window.navigator.clipboard)
+      if (clip && typeof clip.writeText === 'function') {
+        await clip.writeText(text)
+        return true
+      }
+    } catch (e) { /* fallback to modal */ }
+    return false
+  }
+
+  const onCopyDiagnostics = async () => {
+    if (diagnosticsBusy) return
+    setDiagnosticsBusy(true)
+    try {
+      const res = await apiPost({ op: 'getDiagnostics' })
+      if (!mountedRef.current) return
+      if (!res || !res.ok) {
+        setRootNotice((locale === 'en' ? 'Diagnostics failed: ' : '获取诊断报告失败: ') + ((res && res.error) || ''))
+        return
+      }
+      const text = typeof res.text === 'string' && res.text ? res.text : JSON.stringify(res.report || {}, null, 2)
+      setDiagnosticsText(text)
+      const copied = await writeClipboard(text)
+      if (!mountedRef.current) return
+      if (copied) {
+        setRootNotice(locale === 'en' ? 'Diagnostics report copied to clipboard' : '已复制脱敏诊断报告到剪贴板')
+      } else {
+        setDiagnosticsOpen(true)
+        setRootNotice(locale === 'en' ? 'Clipboard unavailable; please copy the redacted report from the dialog' : '无法自动写入剪贴板，请在弹窗中手动复制脱敏诊断报告')
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setRootNotice((locale === 'en' ? 'Diagnostics failed: ' : '获取诊断报告失败: ') + (e && e.message ? e.message : String(e)))
+      }
+    } finally {
+      if (mountedRef.current) setDiagnosticsBusy(false)
+    }
+  }
+
+  const onCopyDiagnosticsText = async () => {
+    if (!diagnosticsText) return
+    const copied = await writeClipboard(diagnosticsText)
+    setRootNotice(copied
+      ? (locale === 'en' ? 'Diagnostics report copied to clipboard' : '已复制脱敏诊断报告到剪贴板')
+      : (locale === 'en' ? 'Clipboard unavailable; please select and copy manually' : '剪贴板不可用，请手动全选复制'))
+  }
 
   const onSaveCompanionPrompt = async () => {
     try {
@@ -325,8 +616,11 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
 
   return {
     applySettingsFromRoot,
+    locale,
+    localeSetting,
     remoteDir, remoteDirLoading, remoteDirCached, remoteDirError, loadRemoteDir,
     settingsTabProps: {
+      locale, localeSetting, onPickLocale,
       dirMode, dirDraft, setDirDraft, dirDraftTouched, dirSourceStatus,
       onPickDirMode, onSaveRemoteDirUrl: saveRemoteDirUrl,
       packsDirInput, setPacksDirInput, onSavePacksDir,
@@ -334,10 +628,21 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       qqSendResize, qqSendEdge, qqSendResizeSupported, onToggleQqSendResize, onPickQqSendEdge,
       recognizeProvider, recognizeModel, setRecognizeModel, recognizeProviders, recognizeDefault,
       onPickRecognizeProvider, onSaveRecognizeModel,
+      embeddingEnabled, embeddingBaseUrl,
+      setEmbeddingBaseUrl: (v) => { embeddingDraftTouchedRef.current = true; setEmbeddingBaseUrl(v) },
+      embeddingModel,
+      setEmbeddingModel: (v) => { embeddingDraftTouchedRef.current = true; setEmbeddingModel(v) },
+      embeddingHasApiKey, embeddingApiKeyDraft, setEmbeddingApiKeyDraft,
+      embeddingClearKey, setEmbeddingClearKey,
+      embeddingSaving, embeddingTesting, embeddingTestResult,
+      embeddingJob, hasRunningEmbeddingJob,
+      onToggleEmbedding, onSaveEmbedding, onTestEmbedding, onSyncEmbeddings,
       sendGear, onPickSendGear,
       pickerSendOnClick, pickerAttachImage, onTogglePickerSend, onTogglePickerAttach,
       layoutMode, onPickLayoutMode,
       allowLan, onToggleAllowLan,
+      diagnosticsBusy, diagnosticsOpen, setDiagnosticsOpen, diagnosticsText,
+      onCopyDiagnostics, onCopyDiagnosticsText,
       promptOn, companionPrompt, defaultPrompt, promptOpen, setPromptOpen, promptDraft, setPromptDraft,
       onTogglePrompt, onSaveCompanionPrompt, setRootNotice,
       agentsOpen, setAgentsOpen, agentsDraft, setAgentsDraft, agentsSaving,

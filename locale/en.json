@@ -2,5 +2,29 @@
   "meta": {
     "title": "Memes",
     "description": "One-click meme picker in the composer, plus a searchable multi-pack library: install packs from the marketplace, filter by mood or keyword, and let the model learn new images."
+  },
+  "ui": {
+    "tabs": {
+      "library": "Library",
+      "discover": "Discover",
+      "settings": "Settings"
+    },
+    "picker": {
+      "all": "All",
+      "recent": "Recent",
+      "pinned": "Pinned",
+      "filter": "Filter",
+      "clear": "Clear",
+      "searchPlaceholder": "Search captions / keywords…"
+    },
+    "health": {
+      "title": "Pack Health Audit",
+      "fixSafe": "Clean Noise & Dead Rows"
+    },
+    "settings": {
+      "embedding": "Optional Semantic Search (Embedding · L4)",
+      "language": "Language",
+      "diagnostics": "Copy Redacted Diagnostics"
+    }
   }
 }

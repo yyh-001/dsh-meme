@@ -2,5 +2,29 @@
   "meta": {
     "title": "表情包",
     "description": "输入框一键斗图：多图库开关、情绪与关键词搜图、AI 学图；图库能从市场一键安装，也能导入/导出 ZIP 分享。"
+  },
+  "ui": {
+    "tabs": {
+      "library": "图库",
+      "discover": "发现",
+      "settings": "设置"
+    },
+    "picker": {
+      "all": "全部",
+      "recent": "最近",
+      "pinned": "收藏",
+      "filter": "筛选",
+      "clear": "清空",
+      "searchPlaceholder": "搜索描述 / 关键词…"
+    },
+    "health": {
+      "title": "图库体检",
+      "fixSafe": "一键清理噪声与失效记录"
+    },
+    "settings": {
+      "embedding": "可选语义检索（Embedding · L4）",
+      "language": "界面语言",
+      "diagnostics": "复制脱敏诊断报告"
+    }
   }
 }

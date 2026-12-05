@@ -1,15 +1,19 @@
 /**
- * 设置标签页：将 12 项设置整理为 4 张视觉分组卡片（发图与斗图策略 / 快捷发图与展示 / 图库源与识图 / 网络与高级），
- * 完整保留所有既有文案、下拉选项、开关处理与弹窗。
+ * 设置标签页：保留 4 张视觉分组卡片（发图与斗图策略 / 快捷发图与展示 / 图库源与识图 / 网络与高级），
+ * 新增可选 L4 语义检索（Embedding）配置与向量同步进度条、界面语言切换、脱敏诊断报告复制与兜底弹窗。
  *
  * 注：`mm-group-source` 在 DOM 中置于首位并通过 CSS `order: 3` 排在视觉第三位，
  * 以兼容既有 `client-remote-dir.test.mjs` 对首个 `<select>` 为图库目录源的树序假定。
  */
 import React from 'react'
 import { QQ_SEND_EDGES } from '../../../shared/constants.js'
+import { createTranslator } from '../../../shared/i18n.js'
 import { Modal } from '../components/Modal.js'
 
 export function SettingsTab({
+  locale = 'zh',
+  localeSetting = 'auto',
+  onPickLocale,
   dirMode,
   dirDraft,
   setDirDraft,
@@ -35,6 +39,25 @@ export function SettingsTab({
   recognizeDefault,
   onPickRecognizeProvider,
   onSaveRecognizeModel,
+  embeddingEnabled = false,
+  embeddingBaseUrl = '',
+  setEmbeddingBaseUrl,
+  embeddingModel = '',
+  setEmbeddingModel,
+  embeddingHasApiKey = false,
+  embeddingApiKeyDraft = '',
+  setEmbeddingApiKeyDraft,
+  embeddingClearKey = false,
+  setEmbeddingClearKey,
+  embeddingSaving = false,
+  embeddingTesting = false,
+  embeddingTestResult = null,
+  embeddingJob = null,
+  hasRunningEmbeddingJob = false,
+  onToggleEmbedding,
+  onSaveEmbedding,
+  onTestEmbedding,
+  onSyncEmbeddings,
   sendGear,
   onPickSendGear,
   pickerSendOnClick,
@@ -45,6 +68,12 @@ export function SettingsTab({
   onPickLayoutMode,
   allowLan,
   onToggleAllowLan,
+  diagnosticsBusy = false,
+  diagnosticsOpen = false,
+  setDiagnosticsOpen,
+  diagnosticsText = '',
+  onCopyDiagnostics,
+  onCopyDiagnosticsText,
   promptOn,
   companionPrompt,
   defaultPrompt,
@@ -64,6 +93,8 @@ export function SettingsTab({
   onSaveAgentsMd,
 }) {
   const h = React.createElement
+  const t = React.useMemo(() => createTranslator(locale), [locale])
+  const isEn = locale === 'en'
 
   const switchEl = (checked, title, onToggle) => h('span', {
     className: 'switch' + (checked ? ' on' : ''),
@@ -107,9 +138,13 @@ export function SettingsTab({
     return opts
   }
 
+  const embedPct = embeddingJob && embeddingJob.total > 0
+    ? Math.min(100, Math.round(((Number(embeddingJob.done) || 0) / embeddingJob.total) * 100))
+    : 0
+
   return h(React.Fragment, null,
     promptOpen ? h(Modal, {
-      title: '陪伴提示词(注入模型)',
+      title: isEn ? 'Companion Prompt (Injected to Model)' : '陪伴提示词(注入模型)',
       style: { width: 460 },
       onClose: () => setPromptOpen(false),
       children: [
@@ -128,8 +163,8 @@ export function SettingsTab({
         }),
         h('div', { key: 'acts', className: 'modal-acts' },
           h('button', { onClick: () => { setPromptDraft(defaultPrompt); setRootNotice('已重置为默认,点击保存生效') } }, '恢复默认'),
-          h('button', { onClick: () => setPromptOpen(false) }, '取消'),
-          h('button', { className: 'btn-primary', onClick: onSaveCompanionPrompt }, '保存'),
+          h('button', { onClick: () => setPromptOpen(false) }, t('common.cancel')),
+          h('button', { className: 'btn-primary', onClick: onSaveCompanionPrompt }, t('common.save')),
         ),
       ],
     }) : null,
@@ -153,8 +188,33 @@ export function SettingsTab({
           },
         }),
         h('div', { key: 'acts', className: 'modal-acts' },
-          h('button', { onClick: () => setAgentsOpen(false) }, '取消'),
-          h('button', { className: 'btn-primary', onClick: onSaveAgentsMd, disabled: agentsSaving }, agentsSaving ? '保存中…' : '保存'),
+          h('button', { onClick: () => setAgentsOpen(false) }, t('common.cancel')),
+          h('button', { className: 'btn-primary', onClick: onSaveAgentsMd, disabled: agentsSaving }, agentsSaving ? t('common.saving') : t('common.save')),
+        ),
+      ],
+    }) : null,
+    diagnosticsOpen ? h(Modal, {
+      title: t('settings.diagnostics.modalTitle'),
+      showCloseButton: true,
+      style: { width: 520 },
+      onClose: () => setDiagnosticsOpen(false),
+      children: [
+        h('div', { key: 'hint', className: 'hint' }, t('settings.diagnostics.hint')),
+        h('textarea', {
+          key: 'ta',
+          value: diagnosticsText,
+          readOnly: true,
+          rows: 14,
+          spellCheck: false,
+          style: {
+            boxSizing: 'border-box', width: '100%', minHeight: 240, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12, lineHeight: 1.55,
+            background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)',
+            border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, padding: 8, whiteSpace: 'pre', overflowX: 'auto',
+          },
+        }),
+        h('div', { key: 'acts', className: 'modal-acts' },
+          h('button', { type: 'button', onClick: onCopyDiagnosticsText }, t('common.copy')),
+          h('button', { type: 'button', className: 'btn-primary', onClick: () => setDiagnosticsOpen(false) }, t('common.close')),
         ),
       ],
     }) : null,
@@ -163,12 +223,12 @@ export function SettingsTab({
       // 视觉卡片 (3) 图库源与识图（DOM 首位，确保 dirMode 仍为首个 <select>）
       h('section', { className: 'mm-settings-group mm-group-source', 'data-settings-group': 'source' },
         h('div', { className: 'mm-group-head' },
-          h('h4', { className: 'mm-group-title' }, '图库源与识图'),
-          h('span', { className: 'mm-group-desc' }, '远程目录镜像、本地扫描目录与视觉识图模型'),
+          h('h4', { className: 'mm-group-title' }, t('settings.group.source.title')),
+          h('span', { className: 'mm-group-desc' }, t('settings.group.source.desc')),
         ),
         h('div', { className: 'mm-group-body' },
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '图库目录源'),
+            h('div', { className: 'section-title' }, isEn ? 'Catalog Source' : '图库目录源'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('select', {
                 value: dirMode,
@@ -190,22 +250,22 @@ export function SettingsTab({
                 onKeyDown: (e) => { if (e.key === 'Enter') onSaveRemoteDirUrl(dirDraft) },
                 style: { flex: 1, minWidth: 160 },
               }),
-              h('button', { className: 'btn-primary', onClick: () => onSaveRemoteDirUrl(dirDraft) }, '保存'),
+              h('button', { className: 'btn-primary', onClick: () => onSaveRemoteDirUrl(dirDraft) }, t('common.save')),
             ) : null,
             h('div', { className: 'mm-setting-hint' }, dirSourceStatus),
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '扫描目录'),
+            h('div', { className: 'section-title' }, isEn ? 'Packs Scan Directory' : '扫描目录'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('input', { type: 'text', value: packsDirInput, onChange: (e) => setPacksDirInput(e.target.value), placeholder: '自动扫描含 index.db 的子文件夹', style: { flex: 1, minWidth: 160 } }),
-              h('button', { onClick: onPickDir }, '选择目录'),
-              h('button', { className: 'btn-primary', onClick: () => onSavePacksDir() }, '保存'),
+              h('button', { onClick: onPickDir }, isEn ? 'Browse' : '选择目录'),
+              h('button', { className: 'btn-primary', onClick: () => onSavePacksDir() }, t('common.save')),
             ),
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '识图模型'),
+            h('div', { className: 'section-title' }, isEn ? 'Vision Recognition Model' : '识图模型'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('select', {
                 value: recognizeProvider,
@@ -226,7 +286,7 @@ export function SettingsTab({
                 className: 'btn-primary',
                 onClick: () => onSaveRecognizeModel(recognizeProvider, recognizeModel),
                 style: { marginLeft: 8, flexShrink: 0 },
-              }, '保存'),
+              }, t('common.save')),
             ),
             h('div', { className: 'mm-setting-hint' },
               recognizeProvider && recognizeModel
@@ -236,18 +296,116 @@ export function SettingsTab({
                   : '跟随当前默认模型' + (recognizeDefault ? ': ' + recognizeDefault.provider + ' / ' + recognizeDefault.model : '')
                     + '。选支持图片的模型,识图更准'),
           ),
+
+          // 可选语义检索（Embedding · L4）
+          h('div', { className: 'mm-setting-item mm-embed-section', 'data-settings-item': 'embedding' },
+            h('div', { className: 'section-title' }, t('settings.embedding.title')),
+            h('div', { className: 'row' },
+              switchEl(
+                embeddingEnabled,
+                embeddingEnabled ? t('settings.embedding.on') : t('settings.embedding.off'),
+                onToggleEmbedding,
+              ),
+              h('span', { style: { fontSize: 12 } }, embeddingEnabled ? t('settings.embedding.on') : t('settings.embedding.off')),
+            ),
+            h('div', { className: 'mm-setting-hint' }, t('settings.embedding.note')),
+            embeddingEnabled ? h('div', { className: 'mm-embed-panel' },
+              h('div', { className: 'mm-embed-field' },
+                h('label', null, t('settings.embedding.baseUrl')),
+                h('input', {
+                  type: 'text',
+                  value: embeddingBaseUrl,
+                  placeholder: t('settings.embedding.baseUrlPlaceholder'),
+                  onChange: (e) => setEmbeddingBaseUrl(e.target.value),
+                }),
+              ),
+              h('div', { className: 'mm-embed-field' },
+                h('label', null, t('settings.embedding.model')),
+                h('input', {
+                  type: 'text',
+                  value: embeddingModel,
+                  placeholder: t('settings.embedding.modelPlaceholder'),
+                  onChange: (e) => setEmbeddingModel(e.target.value),
+                }),
+              ),
+              h('div', { className: 'mm-embed-field' },
+                h('label', null, t('settings.embedding.apiKey')),
+                h('div', { className: 'row', style: { width: '100%' } },
+                  h('input', {
+                    type: 'password',
+                    autoComplete: 'off',
+                    value: embeddingApiKeyDraft,
+                    disabled: embeddingClearKey,
+                    placeholder: embeddingHasApiKey ? t('settings.embedding.apiKeySaved') : t('settings.embedding.apiKeyPlaceholder'),
+                    onChange: (e) => setEmbeddingApiKeyDraft(e.target.value),
+                    style: { flex: 1, minWidth: 160 },
+                  }),
+                  embeddingHasApiKey ? h('label', { className: 'mm-embed-clear' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: embeddingClearKey,
+                      onChange: (e) => {
+                        const checked = !!(e && e.target && e.target.checked)
+                        setEmbeddingClearKey(checked)
+                        if (checked) setEmbeddingApiKeyDraft('')
+                      },
+                    }),
+                    h('span', null, t('settings.embedding.clearKey')),
+                  ) : null,
+                ),
+              ),
+              h('div', { className: 'row', style: { width: '100%' } },
+                h('button', {
+                  type: 'button',
+                  className: 'btn-primary',
+                  disabled: embeddingSaving,
+                  onClick: onSaveEmbedding,
+                }, embeddingSaving ? t('common.saving') : t('settings.embedding.save')),
+                h('button', {
+                  type: 'button',
+                  disabled: embeddingTesting || embeddingSaving,
+                  onClick: onTestEmbedding,
+                }, embeddingTesting ? t('settings.embedding.testing') : t('settings.embedding.test')),
+                h('button', {
+                  type: 'button',
+                  disabled: hasRunningEmbeddingJob || embeddingSaving,
+                  onClick: onSyncEmbeddings,
+                }, hasRunningEmbeddingJob ? t('settings.embedding.syncing') : t('settings.embedding.sync')),
+              ),
+              embeddingTestResult ? h('div', {
+                className: 'mm-embed-status' + (embeddingTestResult.ok ? ' is-ok' : ' is-err'),
+                role: 'status',
+              }, embeddingTestResult.text) : null,
+              embeddingJob ? h('div', { className: 'mk-progress-wrap mm-embed-progress', 'data-embedding-job': embeddingJob.state || '' },
+                h('div', { className: 'mk-progress' },
+                  embeddingJob.total > 0
+                    ? h('div', { className: 'mk-progress-bar', style: { width: embedPct + '%' } })
+                    : h('div', { className: 'mk-progress-bar' + (embeddingJob.state === 'running' ? ' mk-progress-unknown' : ''), style: embeddingJob.state === 'done' ? { width: '100%' } : undefined }),
+                ),
+                h('span', { className: 'mk-progress-text' },
+                  (embeddingJob.message || (embeddingJob.state === 'running' ? t('settings.embedding.syncing') : ''))
+                    + (embeddingJob.total > 0
+                      ? ' (' + (Number(embeddingJob.done) || 0) + '/' + embeddingJob.total + ', ' + embedPct + '%'
+                        + (embeddingJob.embedded ? ' · +' + embeddingJob.embedded : '')
+                        + (embeddingJob.skipped ? ' · 跳过 ' + embeddingJob.skipped : '')
+                        + (embeddingJob.failed ? ' · 失败 ' + embeddingJob.failed : '')
+                        + ')'
+                      : '')),
+              ) : null,
+            ) : null,
+          ),
         ),
       ),
 
       // 视觉卡片 (1) 发图与斗图策略
       h('section', { className: 'mm-settings-group mm-group-strategy', 'data-settings-group': 'strategy' },
         h('div', { className: 'mm-group-head' },
-          h('h4', { className: 'mm-group-title' }, '发图与斗图策略'),
-          h('span', { className: 'mm-group-desc' }, '控制 AI 的发图渠道、主动频率与提示词'),
+          h('h4', { className: 'mm-group-title' }, t('settings.group.strategy.title')),
+          h('span', { className: 'mm-group-desc' }, t('settings.group.strategy.desc')),
         ),
         h('div', { className: 'mm-group-body' },
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '发送方式'),
+            h('div', { className: 'section-title' }, isEn ? 'Send Mode' : '发送方式'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('select', {
                 value: sendMode,
@@ -269,7 +427,7 @@ export function SettingsTab({
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '主动发图'),
+            h('div', { className: 'section-title' }, isEn ? 'Proactive Frequency' : '主动发图'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('select', {
                 value: sendGear,
@@ -295,7 +453,7 @@ export function SettingsTab({
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '陪伴提示词'),
+            h('div', { className: 'section-title' }, isEn ? 'Companion Prompt' : '陪伴提示词'),
             h('div', { className: 'row' },
               switchEl(
                 promptOn,
@@ -303,7 +461,7 @@ export function SettingsTab({
                 onTogglePrompt,
               ),
               h('span', { style: { fontSize: 12 } }, promptOn ? '已开启' : '已关闭'),
-              h('button', { onClick: () => { setPromptDraft(companionPrompt || defaultPrompt); setPromptOpen(true) } }, '编辑提示词'),
+              h('button', { onClick: () => { setPromptDraft(companionPrompt || defaultPrompt); setPromptOpen(true) } }, isEn ? 'Edit Prompt' : '编辑提示词'),
               h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)' } },
                 companionPrompt ? '已自定义' : '使用默认'),
             ),
@@ -314,12 +472,12 @@ export function SettingsTab({
       // 视觉卡片 (2) 快捷发图与展示
       h('section', { className: 'mm-settings-group mm-group-picker', 'data-settings-group': 'picker' },
         h('div', { className: 'mm-group-head' },
-          h('h4', { className: 'mm-group-title' }, '快捷发图与展示'),
-          h('span', { className: 'mm-group-desc' }, '输入框选图交互、聊天气泡排版与 IM 缩图'),
+          h('h4', { className: 'mm-group-title' }, t('settings.group.picker.title')),
+          h('span', { className: 'mm-group-desc' }, t('settings.group.picker.desc')),
         ),
         h('div', { className: 'mm-group-body' },
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '快捷发图'),
+            h('div', { className: 'section-title' }, isEn ? 'Quick Picker' : '快捷发图'),
             h('div', { className: 'row' },
               switchEl(
                 pickerSendOnClick,
@@ -351,7 +509,7 @@ export function SettingsTab({
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '表情排布'),
+            h('div', { className: 'section-title' }, isEn ? 'Sticker Layout' : '表情排布'),
             h('div', { className: 'row', style: { width: '100%' } },
               h('select', {
                 value: layoutMode,
@@ -370,7 +528,7 @@ export function SettingsTab({
           ),
 
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, 'QQ 发图尺寸'),
+            h('div', { className: 'section-title' }, isEn ? 'QQ Resize' : 'QQ 发图尺寸'),
             h('div', { className: 'row', style: { width: '100%' } },
               switchEl(
                 qqSendResize,
@@ -401,12 +559,12 @@ export function SettingsTab({
       // 视觉卡片 (4) 网络与高级
       h('section', { className: 'mm-settings-group mm-group-advanced', 'data-settings-group': 'advanced' },
         h('div', { className: 'mm-group-head' },
-          h('h4', { className: 'mm-group-title' }, '网络与高级'),
-          h('span', { className: 'mm-group-desc' }, '局域网图库访问与 Agent 维护说明'),
+          h('h4', { className: 'mm-group-title' }, t('settings.group.advanced.title')),
+          h('span', { className: 'mm-group-desc' }, t('settings.group.advanced.desc')),
         ),
         h('div', { className: 'mm-group-body' },
           h('div', { className: 'mm-setting-item' },
-            h('div', { className: 'section-title' }, '局域网访问图库'),
+            h('div', { className: 'section-title' }, isEn ? 'LAN Pack Access' : '局域网访问图库'),
             h('div', { className: 'row' },
               switchEl(
                 allowLan,
@@ -419,10 +577,46 @@ export function SettingsTab({
               '手机/平板用电脑的局域网 IP 打开 DSH Web 时,打开它才能加载表情包;只放行 IP 字面量(域名始终拒绝),需同一 Wi-Fi 且系统防火墙放行该端口'),
           ),
 
+          // 语言选择器
+          h('div', { className: 'mm-setting-item', 'data-settings-item': 'language' },
+            h('div', { className: 'section-title' }, t('settings.language.title')),
+            h('div', { className: 'row', style: { width: '100%' } },
+              h('select', {
+                value: localeSetting,
+                'aria-label': t('settings.language.title'),
+                title: t('settings.language.title'),
+                onChange: (e) => { if (typeof onPickLocale === 'function') onPickLocale(e.target.value) },
+                style: { flex: 1, minWidth: 160 },
+              },
+                h('option', { value: 'auto' }, t('settings.language.auto')),
+                h('option', { value: 'zh' }, t('settings.language.zh')),
+                h('option', { value: 'en' }, t('settings.language.en')),
+              ),
+            ),
+            h('div', { className: 'mm-setting-hint' }, t('settings.language.hint')),
+          ),
+
+          // 脱敏诊断报告
+          h('div', { className: 'mm-setting-item', 'data-settings-item': 'diagnostics' },
+            h('div', { className: 'section-title' }, t('settings.diagnostics.title')),
+            h('div', { className: 'row' },
+              h('button', {
+                type: 'button',
+                disabled: diagnosticsBusy,
+                onClick: onCopyDiagnostics,
+              }, diagnosticsBusy ? t('settings.diagnostics.copying') : t('settings.diagnostics.copy')),
+              diagnosticsText ? h('button', {
+                type: 'button',
+                onClick: () => setDiagnosticsOpen(true),
+              }, t('settings.diagnostics.view')) : null,
+            ),
+            h('div', { className: 'mm-setting-hint' }, t('settings.diagnostics.hint')),
+          ),
+
           h('div', { className: 'mm-setting-item' },
             h('div', { className: 'section-title' }, 'Agent 说明(AGENTS.md)'),
             h('div', { className: 'row' },
-              h('button', { onClick: onOpenAgentsMd }, '查看 / 编辑'),
+              h('button', { onClick: onOpenAgentsMd }, isEn ? 'View / Edit' : '查看 / 编辑'),
               h('span', { className: 'mm-setting-hint', style: { width: 'auto', flex: 1 } },
                 '给维护插件/整理图库的 agent 看的操作说明,新开会话自动带上。市场更新插件会覆盖此文件;要长期生效的约定放 ~/.dsh/AGENTS.md(全局)'),
             ),

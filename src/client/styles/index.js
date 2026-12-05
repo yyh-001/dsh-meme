@@ -67,10 +67,10 @@ export const PANEL_CSS = [
   '.meme-panel .switch:focus-visible{box-shadow:var(--mm-ring)}',
 
   // Form controls & buttons
-  '.meme-panel input[type=text],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}',
-  '.meme-panel input[type=text]:hover,.meme-panel select:hover,.meme-panel textarea:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1))}',
-  '.meme-panel input[type=text]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}',
-  '.meme-panel input[type=text]:focus-visible,.meme-panel select:focus-visible,.meme-panel textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring)}',
+  '.meme-panel input[type=text],.meme-panel input[type=password],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}',
+  '.meme-panel input[type=text]:hover,.meme-panel input[type=password]:hover,.meme-panel select:hover,.meme-panel textarea:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1))}',
+  '.meme-panel input[type=text]:focus,.meme-panel input[type=password]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}',
+  '.meme-panel input[type=text]:focus-visible,.meme-panel input[type=password]:focus-visible,.meme-panel select:focus-visible,.meme-panel textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring)}',
   '.meme-panel textarea{resize:vertical;font-family:inherit}',
   '.meme-panel button{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 12px;font-size:13px;cursor:pointer;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),transform .12s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}',
   '.meme-panel button:hover:not(:disabled){border-color:var(--mm-brand-border);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-2))}',
@@ -167,7 +167,7 @@ export const PANEL_CSS = [
   '.meme-modal h3{margin:0;font-size:15px;font-weight:600}',
   '.meme-modal p{margin:0;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
   '.meme-modal .field{display:flex;flex-direction:column;gap:5px}',
-  '.meme-modal input[type=text],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}',
+  '.meme-modal input[type=text],.meme-modal input[type=password],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}',
   '.meme-modal .field label{font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
   '.meme-modal .hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
   '.meme-modal .field.bad label{color:var(--mm-danger)}',
@@ -185,7 +185,56 @@ export const PANEL_CSS = [
   '.mm-dropzone:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}',
   '.mm-dropzone.has-file{padding:8px;border-style:solid;border-color:var(--dsw-alias-border-l1)}',
   '.mm-dropzone.is-dragover{border-color:var(--dsw-alias-brand-primary);border-style:dashed;background:var(--mm-brand-soft);transform:scale(1.015);box-shadow:0 0 0 4px var(--mm-brand-softer)}',
+  '.mm-dropzone-compact{padding:10px 12px;text-align:left}',
   '.mm-dropzone-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.45}',
+
+  // Batch upload queue
+  '.mm-batch-toolbar{align-items:center}',
+  '.mm-batch-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}',
+  '.mm-batch-item{display:flex;gap:10px;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--mm-card-bg);transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}',
+  '.mm-batch-item.is-uploaded{opacity:.72;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 36%,var(--dsw-alias-border-l1))}',
+  '.mm-batch-item.is-error{border-color:color-mix(in srgb,var(--mm-danger) 55%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--mm-danger) 4%,var(--mm-card-bg))}',
+  '.mm-batch-thumb{width:64px;height:64px;flex:none;border-radius:9px;background-color:var(--mm-matte-bg);background-size:contain,10px 10px;background-position:center center,0 0;background-repeat:no-repeat,repeat;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent)}',
+  '.mm-batch-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}',
+  '.mm-batch-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+  '.mm-batch-name{flex:1;min-width:0;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.mm-batch-status{flex:none;font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--mm-subtle-bg);color:var(--dsw-alias-label-secondary);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent)}',
+  '.mm-batch-status.is-recognizing,.mm-batch-status.is-uploading{background:var(--mm-brand-soft);color:var(--dsw-alias-brand-primary);border-color:var(--mm-brand-border)}',
+  '.mm-batch-status.is-ready,.mm-batch-status.is-uploaded{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);border-color:var(--mm-brand-border)}',
+  '.mm-batch-status.is-error{background:var(--mm-danger-soft);color:var(--mm-danger);border-color:color-mix(in srgb,var(--mm-danger) 42%,transparent)}',
+  '.meme-panel .mm-batch-mini{padding:2px 8px;font-size:11px;border-radius:7px}',
+  '.mm-batch-err{font-size:11px;color:var(--mm-danger);line-height:1.4}',
+  '.mm-batch-inputs{display:grid;grid-template-columns:1fr 1fr;gap:6px}',
+  '.mm-batch-inputs input,.mm-batch-inputs select{padding:4px 8px;font-size:12px}',
+
+  // Pack Health Audit Modal
+  '.mm-health-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
+  '.meme-panel .mm-health-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:11px;background:var(--mm-subtle-bg);border:1px solid var(--dsw-alias-border-l1);text-align:left;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}',
+  '.meme-panel .mm-health-card.has-issue{border-color:color-mix(in srgb,var(--mm-danger) 38%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--mm-danger) 5%,var(--mm-subtle-bg))}',
+  '.meme-panel .mm-health-card.on{border-color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);box-shadow:0 0 0 2px var(--mm-brand-softer)}',
+  '.mm-health-num{font-size:18px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}',
+  '.mm-health-card.has-issue .mm-health-num{color:var(--mm-danger)}',
+  '.mm-health-card.on .mm-health-num{color:var(--dsw-alias-brand-primary)}',
+  '.mm-health-lbl{font-size:11px;color:var(--dsw-alias-label-secondary)}',
+  '.mm-health-safe{font-size:11px;line-height:1.5;padding:7px 10px;border-radius:9px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent);color:var(--dsw-alias-label-secondary)}',
+  '.mm-health-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--mm-subtle-bg);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}',
+  '.mm-health-item{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:8px;background:var(--mm-card-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 65%,transparent)}',
+  '.mm-health-item-main{font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);word-break:break-all}',
+  '.mm-health-item-sub{font-size:11px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
+  '.mm-health-empty{font-size:12px;color:var(--dsw-alias-label-secondary);text-align:center;padding:18px 8px}',
+  '.mm-health-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-primary);cursor:pointer}',
+  '.meme-panel .notice.mm-health-err{border-left-color:var(--mm-danger);border-color:color-mix(in srgb,var(--mm-danger) 36%,var(--dsw-alias-border-l1));background:var(--mm-danger-soft)}',
+
+  // Optional Embedding (L4) settings subsection
+  '.mm-embed-panel{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:11px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}',
+  '.mm-embed-field{display:flex;flex-direction:column;gap:4px}',
+  '.mm-embed-field label{font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+  '.mm-embed-field input[type=text],.mm-embed-field input[type=password]{width:100%;box-sizing:border-box}',
+  '.mm-embed-clear{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap}',
+  '.mm-embed-status{font-size:11px;line-height:1.45;padding:6px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1)}',
+  '.mm-embed-status.is-ok{background:var(--mm-brand-softer);border-color:var(--mm-brand-border);color:var(--dsw-alias-label-primary)}',
+  '.mm-embed-status.is-err{background:var(--mm-danger-soft);border-color:color-mix(in srgb,var(--mm-danger) 42%,transparent);color:var(--mm-danger)}',
+  '.mm-embed-progress{margin-top:2px}',
 
   // Preview grid & directory browser list
   '.mk-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:300px;overflow:auto;padding:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}',
@@ -204,7 +253,7 @@ export const PANEL_CSS = [
   '.meme-panel .meme-footer a:hover{text-decoration:underline}',
 
   // Reduced motion for panel
-  '@media (prefers-reduced-motion:reduce){.meme-panel .notice,.mk-tab-pane,.meme-modal-mask,.meme-modal,.mk-progress-unknown,.mk-progress-bar::after{animation:none!important}.meme-panel .switch,.meme-panel .switch::after,.meme-panel button,.meme-panel input,.meme-panel select,.meme-panel textarea,.meme-panel .mk-tab,.mk-card,.mk-cover-img,.meme-panel .meme-card,.meme-panel .meme-thumb,.mk-progress-bar,.mk-acts,.meme-panel .acts,.mm-dropzone,.mk-preview a{transition:none!important}.mk-card:hover,.mk-card:hover .mk-cover-img,.meme-panel .meme-card:hover,.meme-panel .meme-card:hover .meme-thumb,.meme-panel button:active:not(:disabled),.mm-dropzone.is-dragover,.mk-preview a:hover{transform:none!important}}',
+  '@media (prefers-reduced-motion:reduce){.meme-panel .notice,.mk-tab-pane,.meme-modal-mask,.meme-modal,.mk-progress-unknown,.mk-progress-bar::after{animation:none!important}.meme-panel .switch,.meme-panel .switch::after,.meme-panel button,.meme-panel input,.meme-panel select,.meme-panel textarea,.meme-panel .mk-tab,.mk-card,.mk-cover-img,.meme-panel .meme-card,.meme-panel .meme-thumb,.mk-progress-bar,.mk-acts,.meme-panel .acts,.mm-dropzone,.mk-preview a,.mm-batch-item,.meme-panel .mm-health-card{transition:none!important}.mk-card:hover,.mk-card:hover .mk-cover-img,.meme-panel .meme-card:hover,.meme-panel .meme-card:hover .meme-thumb,.meme-panel button:active:not(:disabled),.mm-dropzone.is-dragover,.mk-preview a:hover{transform:none!important}}',
 ].join('')
 
 // Keep `.meme-picker{...z-index:2147481000...}` and `.meme-picker .mp-hover{...z-index:2147482000...}` verbatim (issue #74).
@@ -228,6 +277,15 @@ export const PICKER_CSS = [
   '.meme-picker.mp-out .mp-body{animation:mp-picker-out .12s ease-in forwards}',
   '@keyframes mp-picker-in{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:none}}',
   '@keyframes mp-picker-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px) scale(.985)}}',
+
+  '.meme-picker .mp-modes{flex:none;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}',
+  '.meme-picker .mp-mode{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 8px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:500;cursor:pointer;outline:none;transition:background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),transform .12s var(--mm-ease-spring)}',
+  '.meme-picker .mp-mode:hover:not(.on){color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 52%,transparent)}',
+  '.meme-picker .mp-mode:active{transform:scale(.95)}',
+  '.meme-picker .mp-mode:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}',
+  '.meme-picker .mp-mode.on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:color-mix(in srgb,var(--dsw-alias-border-l1) 85%,transparent);box-shadow:var(--mm-shadow-sm);font-weight:600}',
+  '.meme-picker .mp-mode .n{font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}',
+  '.meme-picker .mp-mode.on .n{color:var(--dsw-alias-brand-primary);opacity:1}',
 
   '.meme-picker .mp-head{display:flex;gap:6px;align-items:center;flex:none}',
   '.meme-picker .mp-search{flex:1 1 auto;min-width:0;background:var(--mm-subtle-bg);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:5px 10px;font-size:12px;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}',
@@ -263,6 +321,11 @@ export const PICKER_CSS = [
   '.meme-picker .mp-cell:hover{border-color:var(--dsw-alias-brand-primary);transform:translateY(-2px) scale(1.04);box-shadow:var(--mm-shadow-md);z-index:1}',
   '.meme-picker .mp-cell:active{transform:scale(.92);transition-duration:70ms}',
   '.meme-picker .mp-cell:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring);transform:translateY(-2px) scale(1.04);z-index:1}',
+  '.meme-picker .mp-pin{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 80%,transparent);opacity:0;cursor:pointer;transition:opacity .14s var(--mm-ease-spring),transform .14s var(--mm-ease-spring),background .14s var(--mm-ease-spring),color .14s var(--mm-ease-spring)}',
+  '.meme-picker .mp-cell:hover .mp-pin,.meme-picker .mp-cell:focus-visible .mp-pin,.meme-picker .mp-pin.on{opacity:1}',
+  '.meme-picker .mp-pin:hover{transform:scale(1.1);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
+  '.meme-picker .mp-pin.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 4px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}',
+  '@media (hover:none){.meme-picker .mp-pin{opacity:.78}}',
   '.meme-picker .mp-empty{color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}',
 
   // Loading shimmer state
@@ -282,7 +345,7 @@ export const PICKER_CSS = [
   '.meme-picker .mp-hover-file{font-size:10px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}',
 
   // Reduced motion for picker & trigger
-  '@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body,.meme-picker .mp-filters,.meme-picker .mp-hover-card,.meme-picker .mp-skeleton{animation:none!important}.meme-trigger,.meme-trigger svg,.meme-picker .mp-search,.meme-picker .mp-clear,.meme-picker .mp-toggle .caret,.meme-picker .mp-tag,.meme-picker .mp-cell{transition:none!important}.meme-trigger:hover svg,.meme-trigger:active,.meme-trigger.active svg,.meme-picker .mp-cell:hover,.meme-picker .mp-cell:active,.meme-picker .mp-cell:focus-visible,.meme-picker .mp-tag:active,.meme-picker .mp-clear:active{transform:none!important}}',
+  '@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body,.meme-picker .mp-filters,.meme-picker .mp-hover-card,.meme-picker .mp-skeleton{animation:none!important}.meme-trigger,.meme-trigger svg,.meme-picker .mp-mode,.meme-picker .mp-search,.meme-picker .mp-clear,.meme-picker .mp-toggle .caret,.meme-picker .mp-tag,.meme-picker .mp-cell,.meme-picker .mp-pin{transition:none!important}.meme-trigger:hover svg,.meme-trigger:active,.meme-trigger.active svg,.meme-picker .mp-mode:active,.meme-picker .mp-cell:hover,.meme-picker .mp-cell:active,.meme-picker .mp-cell:focus-visible,.meme-picker .mp-pin:hover,.meme-picker .mp-tag:active,.meme-picker .mp-clear:active{transform:none!important}}',
 ].join('')
 
 export const ZOOM_CSS = [

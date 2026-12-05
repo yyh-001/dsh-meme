@@ -3,15 +3,26 @@
  */
 import React from 'react'
 import { compareVersions } from '../shared/format.js'
+import {
+  SUPPORTED_LOCALES, TAG_EN, normalizeLocaleSetting, resolveLocale, tagDisplay, tagOptionLabel, createTranslator,
+} from '../shared/i18n.js'
 import { APP_BASE, absAppPath, detectAppBase, escapeCssUrl, cssUrl } from './app-base.js'
-import { apiGet, apiPost, setMemeLayoutMode, recentCaptionUrls, recordRecentCaption, syncRecentCaptionUrls } from './api.js'
+import {
+  apiGet, apiPost, setMemeLayoutMode, getMemeLocale, setMemeLocale, subscribeMemeLocale,
+  recentCaptionUrls, recordRecentCaption, syncRecentCaptionUrls,
+} from './api.js'
 import { STYLE_OWNER_ID, createOwnedStyle, PANEL_CSS, PICKER_CSS, ZOOM_CSS, LAYOUT_CSS } from './styles/index.js'
 import { foldCaption, looseCaption, splitDescTokens, buildMemeIndex, buildMemeSearch, matchDesc } from './decorator/matcher.js'
 import { installMemeZoom } from './decorator/zoom.js'
 import { installMemeDecorator, dedupeMemeImages } from './decorator/observer.js'
 import { makeMemeStore } from './picker/store.js'
 import {
-  packOfUrl, pickerTagCounts, pickerFilter, fitPanelHeight, naturalPanelHeight,
+  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, RECENT_MAX,
+  memeHistoryKey, getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
+} from './picker/history.js'
+import {
+  packOfUrl, pickerTagCounts, pickerFilter, nextGridIndex, computeGridColumns,
+  fitPanelHeight, naturalPanelHeight,
   pickerHeightCap, topProbeHeight, fitResizeKey, panelVisibleTop, previewPosition,
   alignPreviewElement, liveCellRect, inKeepZone, uniqueKeys, createPickerLayoutController,
 } from './picker/layout.js'
@@ -24,6 +35,8 @@ import { MemeBoardGate, MemeBoardBody, PickerGrid, HoverPreview } from './picker
 import { MemePanel } from './panel/MemePanel.js'
 import { useSettingAction } from './panel/hooks/useSettingAction.js'
 import { useRemoteJobs } from './panel/hooks/useRemoteJobs.js'
+import { BATCH_RECOGNIZE_CONCURRENCY, runWithConcurrency, useBatchUpload } from './panel/hooks/useBatchUpload.js'
+import { PackHealthModal } from './panel/components/PackHealthModal.js'
 import {
   imageCandidates, imageUrl, imageProvider, MemeRemoteImage, remoteImageOk, remoteImageBad,
 } from './panel/components/RemoteImage.js'
@@ -85,15 +98,21 @@ export function apply(ctx) {
 export const __test = {
   apiGet, apiPost,
   APP_BASE, absAppPath, detectAppBase, escapeCssUrl, cssUrl,
+  SUPPORTED_LOCALES, TAG_EN, normalizeLocaleSetting, resolveLocale, tagDisplay, tagOptionLabel, createTranslator,
+  getMemeLocale, setMemeLocale, subscribeMemeLocale,
   foldCaption, looseCaption, splitDescTokens, buildMemeIndex, buildMemeSearch, matchDesc, compareVersions,
   recentCaptionUrls, recordRecentCaption, syncRecentCaptionUrls, dedupeMemeImages,
   setMemeLayoutMode,
   createOwnedStyle, STYLE_OWNER_ID, installMemeZoom,
-  packOfUrl, pickerTagCounts, pickerFilter, fitPanelHeight, naturalPanelHeight,
+  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, RECENT_MAX,
+  memeHistoryKey, getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
+  packOfUrl, pickerTagCounts, pickerFilter, nextGridIndex, computeGridColumns,
+  fitPanelHeight, naturalPanelHeight,
   pickerHeightCap, topProbeHeight, fitResizeKey, panelVisibleTop, previewPosition,
   alignPreviewElement, liveCellRect, inKeepZone, uniqueKeys, createPickerLayoutController,
   MEME_ATTACH_TYPES, MEME_ATTACH_MAX_BYTES, memeAttachmentName, memeAttachmentFile, attachMemeDraft, fetchMemeAttachment,
   imageCandidates, imageUrl, imageProvider, MemeRemoteImage, remoteImageOk, remoteImageBad,
   MemeBoardGate, MemeBoardBody, PickerGrid, HoverPreview,
   useSettingAction, useRemoteJobs,
+  BATCH_RECOGNIZE_CONCURRENCY, runWithConcurrency, useBatchUpload, PackHealthModal,
 }

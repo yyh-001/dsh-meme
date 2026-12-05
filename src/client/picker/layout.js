@@ -3,6 +3,7 @@
  * （issue #30 / #33 / #55 / #70 / #77）。
  */
 import { tagZh } from '../../shared/constants.js'
+import { TAG_EN } from '../../shared/i18n.js'
 
 export const PICKER_MAX_CELLS = 240
 export const PICKER_TOP_GAP = 12
@@ -48,11 +49,71 @@ export function pickerFilter(memes, selPacks, selTags, query) {
   const tokens = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
   if (tokens.length) {
     rows = rows.filter((m) => {
-      const hay = ((m.tag || '') + ' ' + tagZh(m.tag || '') + ' ' + (m.caption || '') + ' ' + (m.keywords || '') + ' ' + (m.file_name || '')).toLowerCase()
+      const tag = String(m.tag || '')
+      const hay = (tag + ' ' + tagZh(tag) + ' ' + (TAG_EN[tag] || '') + ' ' + (m.caption || '') + ' ' + (m.keywords || '') + ' ' + (m.file_name || '')).toLowerCase()
       return tokens.every((t) => hay.includes(t))
     })
   }
   return rows
+}
+
+/** 网格键盘导航下一个目标索引（纯函数，不越界；不支持的按键返回 -1）。 */
+export function nextGridIndex(currentIndex, key, total, columns = 5) {
+  const n = Math.floor(Number(total) || 0)
+  if (n <= 0) return -1
+  const cols = Math.max(1, Math.floor(Number(columns) || 5))
+  const cur = Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex < n ? currentIndex : -1
+  switch (key) {
+    case 'Home':
+      return 0
+    case 'End':
+      return n - 1
+    case 'ArrowRight':
+      return cur < 0 ? 0 : Math.min(n - 1, cur + 1)
+    case 'ArrowLeft':
+      return cur < 0 ? 0 : Math.max(0, cur - 1)
+    case 'ArrowDown': {
+      if (cur < 0) return 0
+      const nextRowStart = (Math.floor(cur / cols) + 1) * cols
+      if (nextRowStart >= n) return cur
+      return Math.min(n - 1, cur + cols)
+    }
+    case 'ArrowUp':
+      if (cur < 0) return 0
+      return cur >= cols ? cur - cols : cur
+    default:
+      return -1
+  }
+}
+
+/** 根据网格容器实测几何推算真实列数，量不到时回落 5 列。 */
+export function computeGridColumns(gridEl, fallback = 5) {
+  const def = Math.max(1, Math.floor(Number(fallback) || 5))
+  if (!gridEl) return def
+  try {
+    const kids = gridEl.children
+    if (kids && kids.length >= 2 && typeof kids[0].getBoundingClientRect === 'function') {
+      const firstTop = kids[0].getBoundingClientRect().top
+      if (Number.isFinite(firstTop)) {
+        let count = 1
+        while (count < kids.length) {
+          const r = kids[count].getBoundingClientRect()
+          if (!Number.isFinite(r.top) || Math.abs(r.top - firstTop) > 4) break
+          count++
+        }
+        if (count >= 1 && (count < kids.length || !gridEl.clientWidth)) {
+          // 若全部子项都在同一行且容器宽度更大，继续用容器宽度推算更准确；否则直接返回首行实测列数
+          if (count < kids.length) return count
+        }
+      }
+    }
+    const width = Number(gridEl.clientWidth) || (typeof gridEl.getBoundingClientRect === 'function' ? Number(gridEl.getBoundingClientRect().width) : 0)
+    if (width > 0) {
+      // .mp-cell 76px + gap 8px, padding 2px * 2
+      return Math.max(1, Math.floor((width - 4 + 8) / (76 + 8)))
+    }
+  } catch (e) { /* fallback */ }
+  return def
 }
 
 /** 面板高度：自然高度 / 可用高度 / 视口上限三者取小，兜底最小高度。 */

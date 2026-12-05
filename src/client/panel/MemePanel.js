@@ -3,10 +3,12 @@
  */
 import React from 'react'
 import { tagZh } from '../../shared/constants.js'
+import { createTranslator } from '../../shared/i18n.js'
 import { absAppPath } from '../app-base.js'
 import { apiGet, apiPost } from '../api.js'
 import { useRemoteJobs } from './hooks/useRemoteJobs.js'
 import { useUploadMeme } from './hooks/useUploadMeme.js'
+import { useBatchUpload } from './hooks/useBatchUpload.js'
 import { usePanelSettings } from './hooks/usePanelSettings.js'
 import { buildPackCards, downloadPackZip, readFileAsBase64 } from './pack-cards.js'
 import { ConfirmDialog } from './components/ConfirmDialog.js'
@@ -101,6 +103,24 @@ export function MemePanel() {
   })
 
   const upload = useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotice })
+  const batch = useBatchUpload({
+    apiPost,
+    applyRoot,
+    load,
+    q,
+    tagFilter,
+    setNotice,
+    onAllUploaded: () => {
+      batch.clearBatch()
+      upload.closeUploadModal()
+    },
+  })
+  const handleCloseUpload = () => {
+    batch.clearBatch()
+    upload.closeUploadModal()
+  }
+  const locale = settings.locale || 'zh'
+  const t = React.useMemo(() => createTranslator(locale), [locale])
 
   React.useEffect(() => { apiPost({ op: 'getMemeRoot' }).then(applyRoot).catch(() => {}) }, [])
   React.useEffect(() => { load('', '') }, [])
@@ -421,21 +441,21 @@ export function MemePanel() {
         'aria-selected': panelTab === 'library' ? 'true' : 'false',
         className: 'mk-tab' + (panelTab === 'library' ? ' on' : ''),
         onClick: () => setPanelTab('library'),
-      }, '图库', packs.length ? h('span', { className: 'mk-tab-badge' }, '(' + packs.length + ')') : null),
+      }, t('tab.library'), packs.length ? h('span', { className: 'mk-tab-badge' }, '(' + packs.length + ')') : null),
       h('button', {
         type: 'button',
         role: 'tab',
         'aria-selected': panelTab === 'market' ? 'true' : 'false',
         className: 'mk-tab' + (panelTab === 'market' ? ' on' : ''),
         onClick: () => { setRootNotice(''); setPanelTab('market') },
-      }, '发现', discoverCards.length ? h('span', { className: 'mk-tab-badge' }, String(discoverCards.length)) : null),
+      }, t('tab.discover'), discoverCards.length ? h('span', { className: 'mk-tab-badge' }, String(discoverCards.length)) : null),
       h('button', {
         type: 'button',
         role: 'tab',
         'aria-selected': panelTab === 'settings' ? 'true' : 'false',
         className: 'mk-tab' + (panelTab === 'settings' ? ' on' : ''),
         onClick: () => setPanelTab('settings'),
-      }, '设置'),
+      }, t('tab.settings')),
     ),
 
     panelTab === 'library' ? h('div', { key: 'pane-library-' + (packView || 'list'), className: 'mk-tab-pane' },
@@ -444,18 +464,20 @@ export function MemePanel() {
           packView, curPack, total, memeRoot, memes, tags,
           q, setQ, tagFilter, setTagFilter, busy, scanning, notice,
           edit, setEdit,
-          uploadOpen: upload.uploadOpen, setUploadOpen: upload.setUploadOpen, onCloseUpload: upload.closeUploadModal,
+          uploadOpen: upload.uploadOpen, setUploadOpen: upload.setUploadOpen,
+          onCloseUpload: handleCloseUpload, onClearSingleFile: upload.clearSingleFile,
           upFile: upload.upFile, upPreview: upload.upPreview,
           upTag: upload.upTag, setUpTag: upload.setUpTag, upNewTag: upload.upNewTag, setUpNewTag: upload.setUpNewTag,
           upCaption: upload.upCaption, setUpCaption: upload.setUpCaption, upKeywords: upload.upKeywords, setUpKeywords: upload.setUpKeywords,
           uploading: upload.uploading, recognizing: upload.recognizing, fileRef: upload.fileRef,
+          batch, apiPost, applyRoot, locale,
           onBack: () => { setPackView(''); setRootNotice('') },
           onLoad: load, onScanPack,
           onPickFile: upload.onPickFile, onDropFile: upload.onDropFile, onRecognize: upload.onRecognize, onConfirmUpload: upload.onConfirmUpload,
           onSaveEdit, onDelete, onDeleteTag,
         })
         : h(LibraryTab, {
-          libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef,
+          libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef, locale,
           onOpenCreatePack: () => {
             setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
             setPackTouched({})
@@ -474,7 +496,7 @@ export function MemePanel() {
         remoteQuery, setRemoteQuery, mkQuery,
         remoteDir: settings.remoteDir, remoteDirLoading: settings.remoteDirLoading,
         remoteDirCached: settings.remoteDirCached, remoteDirError: settings.remoteDirError,
-        discoverCards, remoteBusy,
+        discoverCards, remoteBusy, locale,
         onReloadDir: settings.loadRemoteDir,
         onStartArchive: startArchive,
         onStartRemote: startRemote,
@@ -492,10 +514,10 @@ export function MemePanel() {
     h('div', { className: 'meme-footer' },
       pluginVersion ? h('span', { title: '当前运行的 dsh-meme 版本(读自插件包 package.json)' }, 'v' + pluginVersion) : null,
       pluginVersion ? h('span', null, '·') : null,
-      h('span', null, '觉得好用？'),
-      h('a', { href: 'https://github.com/yyh-001/dsh-meme', target: '_blank', rel: 'noopener noreferrer' }, '⭐ 去 GitHub 点个 Star'),
+      h('span', null, t('footer.like')),
+      h('a', { href: 'https://github.com/yyh-001/dsh-meme', target: '_blank', rel: 'noopener noreferrer' }, t('footer.star')),
       h('span', null, '·'),
-      h('a', { href: issueFormUrl(pluginVersion), target: '_blank', rel: 'noopener noreferrer' }, '💬 反馈建议 / 提 issue'),
+      h('a', { href: issueFormUrl(pluginVersion), target: '_blank', rel: 'noopener noreferrer' }, t('footer.feedback')),
     ),
 
     h(PackDialogModal, {

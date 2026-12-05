@@ -86,6 +86,411 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       return 0;
     }
 
+    // src/shared/constants.js
+    var QQ_SEND_EDGES = [200, 300, 400, 450];
+    var QQ_SEND_DEFAULT_EDGE = 300;
+    var TAG_ZH = {
+      angry: "生气",
+      happy: "开心",
+      sad: "难过",
+      shy: "害羞",
+      confused: "困惑",
+      daily: "日常",
+      surprised: "惊讶",
+      sleep: "睡觉",
+      meow: "喵喵",
+      morning: "早上好",
+      work: "上班",
+      like: "喜欢",
+      see: "看看",
+      reply: "回复",
+      sigh: "叹气",
+      baka: "笨蛋",
+      fool: "傻瓜",
+      givemoney: "给钱",
+      color: "彩色",
+      cpu: "CPU"
+    };
+    var tagZh = (t) => TAG_ZH[t] || t;
+
+    // src/shared/i18n.js
+    var SUPPORTED_LOCALES = ["auto", "zh", "en"];
+    var TAG_EN = {
+      angry: "Angry",
+      happy: "Happy",
+      sad: "Sad",
+      shy: "Shy",
+      confused: "Confused",
+      daily: "Daily",
+      surprised: "Surprised",
+      sleep: "Sleepy",
+      meow: "Meow",
+      morning: "Morning",
+      work: "Work",
+      like: "Like",
+      see: "Peek",
+      reply: "Reply",
+      sigh: "Sigh",
+      baka: "Baka",
+      fool: "Fool",
+      givemoney: "Money",
+      color: "Color",
+      cpu: "CPU"
+    };
+    function detectBrowserLang() {
+      try {
+        const winNav = typeof window !== "undefined" && window && window.navigator ? window.navigator : null;
+        if (winNav) {
+          return String(winNav.language || Array.isArray(winNav.languages) && winNav.languages[0] || "");
+        }
+        if (typeof navigator !== "undefined" && navigator) {
+          if (/^Node\.js\b/i.test(String(navigator.userAgent || ""))) return "";
+          return String(navigator.language || Array.isArray(navigator.languages) && navigator.languages[0] || "");
+        }
+      } catch (e) {
+      }
+      return "";
+    }
+    function normalizeLocaleSetting(setting) {
+      const v = String(setting || "auto").trim().toLowerCase();
+      if (v === "zh" || v.startsWith("zh-") || v.startsWith("zh_")) return "zh";
+      if (v === "en" || v.startsWith("en-") || v.startsWith("en_")) return "en";
+      return "auto";
+    }
+    function resolveLocale(setting = "auto", navLang) {
+      const norm = normalizeLocaleSetting(setting);
+      if (norm === "zh") return "zh";
+      if (norm === "en") return "en";
+      const raw = navLang !== void 0 ? String(navLang || "") : detectBrowserLang();
+      const lower = raw.trim().toLowerCase();
+      if (lower === "en" || lower.startsWith("en-") || lower.startsWith("en_")) return "en";
+      return "zh";
+    }
+    function tagDisplay(tag, locale = "zh") {
+      const key = String(tag || "");
+      if (!key) return "";
+      const lang = resolveLocale(locale);
+      if (lang === "en") return TAG_EN[key] || key;
+      return TAG_ZH[key] || key;
+    }
+    function tagOptionLabel(tag, locale = "zh") {
+      const key = String(tag || "");
+      if (!key) return "";
+      const lang = resolveLocale(locale);
+      if (lang === "en") {
+        const label = TAG_EN[key];
+        if (!label) return key;
+        return label.toLowerCase() === key.toLowerCase() ? label : label + " (" + key + ")";
+      }
+      return TAG_ZH[key] ? TAG_ZH[key] + " (" + key + ")" : key;
+    }
+    var MESSAGES = {
+      zh: {
+        "tab.library": "图库",
+        "tab.discover": "发现",
+        "tab.settings": "设置",
+        "picker.title": "表情包",
+        "picker.searchPlaceholder": "搜索描述 / 关键词…",
+        "picker.clear": "清空",
+        "picker.filter": "筛选",
+        "picker.filterExpand": "展开筛选(按图库 / 情绪挑图)",
+        "picker.filterCollapse": "收起筛选",
+        "picker.pack": "图库",
+        "picker.mood": "情绪",
+        "picker.count": "共 {n} 张",
+        "picker.attached": " · 已加入 {n} 张",
+        "picker.attachedTitle": "已加入输入框,可继续点选;关闭面板后按回车一起发送",
+        "picker.loading": "加载中…",
+        "picker.emptyLibrary": "还没有可发的表情包",
+        "picker.emptyMatch": "没有匹配的表情包",
+        "picker.modeAll": "全部",
+        "picker.modeRecent": "最近",
+        "picker.modePinned": "收藏",
+        "picker.emptyRecent": "最近还没有发过表情包",
+        "picker.emptyPinned": "还没有收藏的表情包（悬停点 ★ 或按 P 收藏）",
+        "picker.pin": "收藏",
+        "picker.unpin": "取消收藏",
+        "picker.pinHint": "悬停点 ★、Alt+点击或按 P 收藏",
+        "library.createPack": "新建图包库",
+        "library.importPack": "导入图库",
+        "library.empty": "还没有图库",
+        "library.export": "导出",
+        "library.submit": "投稿",
+        "library.update": "更新",
+        "library.install": "安装",
+        "library.delete": "删除",
+        "discover.searchPlaceholder": "搜索图库…",
+        "discover.cachedNotice": "网络暂不可用,目录来自本地缓存,安装可能失败",
+        "discover.loading": "正在拉取图库目录…",
+        "discover.unavailable": "图库目录暂不可用",
+        "discover.unavailableFallback": "(检查网络或稍后重试)",
+        "discover.retry": "重试",
+        "discover.mirrorGuide": "国内网络可在 设置 → 图库目录源 选择「镜像源」;目录地址错误也会这样",
+        "discover.emptyMatch": "没有匹配的图库",
+        "discover.emptyCatalog": "目录暂无内容",
+        "discover.downloading": "下载中…",
+        "detail.back": "← 图库列表",
+        "detail.countUnit": "{n} 张",
+        "detail.searchPlaceholder": "搜索描述/关键词",
+        "detail.upload": "上传表情包",
+        "detail.allTags": "全部分类",
+        "detail.search": "搜索",
+        "detail.scan": "扫描新增",
+        "detail.scanning": "扫描中…",
+        "detail.health": "图库体检",
+        "detail.empty": "没有匹配的表情包",
+        "detail.edit": "编辑",
+        "detail.delete": "删除",
+        "detail.editTitle": "编辑表情包",
+        "detail.uploadTitle": "上传表情包",
+        "detail.uploadBatchTitle": "批量上传表情包 ({n} 张)",
+        "batch.dropHint": "拖拽图片到这里，或点击选择（支持多选批量上传）",
+        "batch.dropRelease": "松开鼠标即可导入图片",
+        "batch.addMore": "继续添加图片",
+        "batch.recognizeAll": "批量 AI 识别",
+        "batch.recognizingAll": "批量识别中 ({done}/{total})…",
+        "batch.uploadAll": "全部上传 ({n})",
+        "batch.uploadingAll": "上传中 ({done}/{total})…",
+        "batch.clearQueue": "清空队列",
+        "batch.status.pending": "待识别",
+        "batch.status.recognizing": "识别中",
+        "batch.status.ready": "就绪",
+        "batch.status.uploading": "上传中",
+        "batch.status.uploaded": "已上传",
+        "batch.status.error": "失败",
+        "batch.retry": "重试",
+        "batch.remove": "移除",
+        "batch.defaultTag": "一键套用分类",
+        "batch.tagPlaceholder": "选择分类",
+        "batch.captionPlaceholder": "描述（如：无语）",
+        "batch.keywordsPlaceholder": "关键词（空格分隔）",
+        "batch.concurrencyNote": "AI 识别并发上限 2，可逐张编辑后再上传",
+        "health.title": "图库体检",
+        "health.loading": "正在检查图库健康状态…",
+        "health.recheck": "重新体检",
+        "health.fixSafe": "一键清理噪声与失效记录",
+        "health.fixing": "清理中…",
+        "health.includeUnindexed": "同时索引未入库图片 ({n})",
+        "health.close": "关闭",
+        "health.safeReminder": "安全提示：重复文件仅列出供人工核对，一键修复绝不会自动删除任何图片文件。",
+        "health.allClean": "该项体检正常，暂无异常。",
+        "health.summaryTotal": "共检查 {total} 条索引记录",
+        "health.card.exactDuplicates": "精确重复",
+        "health.card.captionDuplicates": "描述撞名",
+        "health.card.weakCaptions": "弱描述",
+        "health.card.boilerplateCount": "模板噪音词",
+        "health.card.deadRows": "失效记录",
+        "health.card.unindexedFiles": "未入库文件",
+        "health.fixDone": "清理完成：裁剪噪声词 {pruned} 处，移除失效记录 {dead} 条，新入库 {indexed} 张",
+        "settings.group.source.title": "图库源与识图",
+        "settings.group.source.desc": "远程目录镜像、本地扫描目录与视觉识图模型",
+        "settings.group.strategy.title": "发图与斗图策略",
+        "settings.group.strategy.desc": "控制 AI 的发图渠道、主动频率与提示词",
+        "settings.group.picker.title": "快捷发图与展示",
+        "settings.group.picker.desc": "输入框选图交互、聊天气泡排版与 IM 缩图",
+        "settings.group.advanced.title": "网络与高级",
+        "settings.group.advanced.desc": "局域网图库访问、界面语言、诊断与 Agent 说明",
+        "settings.embedding.title": "可选语义检索（Embedding · L4）",
+        "settings.embedding.note": "默认关闭；关闭或不可用时自动走零依赖 L1–L3 检索，支持 Ollama/vLLM/OpenAI 兼容接口",
+        "settings.embedding.on": "已开启",
+        "settings.embedding.off": "已关闭",
+        "settings.embedding.baseUrl": "接口地址（Base URL）",
+        "settings.embedding.baseUrlPlaceholder": "如 https://api.openai.com/v1 或 http://127.0.0.1:11434/v1",
+        "settings.embedding.model": "向量模型（Model）",
+        "settings.embedding.modelPlaceholder": "如 text-embedding-3-small 或 bge-m3",
+        "settings.embedding.apiKey": "API Key",
+        "settings.embedding.apiKeySaved": "已保存密钥，留空保持不变",
+        "settings.embedding.apiKeyPlaceholder": "可选（本地 Ollama/vLLM 可留空）",
+        "settings.embedding.clearKey": "清除已保存密钥",
+        "settings.embedding.save": "保存",
+        "settings.embedding.test": "测试连通",
+        "settings.embedding.testing": "测试中…",
+        "settings.embedding.sync": "生成 / 增量更新向量",
+        "settings.embedding.syncing": "同步中…",
+        "settings.embedding.saved": "已保存语义检索配置",
+        "settings.language.title": "界面语言",
+        "settings.language.auto": "跟随系统",
+        "settings.language.zh": "中文",
+        "settings.language.en": "English",
+        "settings.language.hint": "切换表情包面板与快捷选图器的界面语言；跟随系统时按浏览器语言自动选择",
+        "settings.diagnostics.title": "脱敏诊断报告",
+        "settings.diagnostics.copy": "复制脱敏诊断报告",
+        "settings.diagnostics.copying": "生成中…",
+        "settings.diagnostics.view": "查看报告",
+        "settings.diagnostics.copied": "已复制脱敏诊断报告到剪贴板",
+        "settings.diagnostics.fallbackNotice": "无法自动写入剪贴板，请在弹窗中手动复制脱敏诊断报告",
+        "settings.diagnostics.modalTitle": "脱敏诊断报告",
+        "settings.diagnostics.hint": "自动脱敏用户路径与密钥，提交 issue 排障时可直接粘贴",
+        "footer.like": "觉得好用？",
+        "footer.star": "⭐ 去 GitHub 点个 Star",
+        "footer.feedback": "💬 反馈建议 / 提 issue",
+        "common.cancel": "取消",
+        "common.save": "保存",
+        "common.saving": "保存中…",
+        "common.close": "关闭",
+        "common.confirm": "确认",
+        "common.copy": "复制"
+      },
+      en: {
+        "tab.library": "Library",
+        "tab.discover": "Discover",
+        "tab.settings": "Settings",
+        "picker.title": "Memes",
+        "picker.searchPlaceholder": "Search captions / keywords…",
+        "picker.clear": "Clear",
+        "picker.filter": "Filter",
+        "picker.filterExpand": "Show filters (pack / mood)",
+        "picker.filterCollapse": "Hide filters",
+        "picker.pack": "Pack",
+        "picker.mood": "Mood",
+        "picker.count": "{n} memes",
+        "picker.attached": " · {n} attached",
+        "picker.attachedTitle": "Attached to composer; keep picking or close and press Enter to send",
+        "picker.loading": "Loading…",
+        "picker.emptyLibrary": "No memes available yet",
+        "picker.emptyMatch": "No matching memes",
+        "picker.modeAll": "All",
+        "picker.modeRecent": "Recent",
+        "picker.modePinned": "Pinned",
+        "picker.emptyRecent": "No recently used memes yet",
+        "picker.emptyPinned": "No pinned memes yet (hover ★ or press P to pin)",
+        "picker.pin": "Pin",
+        "picker.unpin": "Unpin",
+        "picker.pinHint": "Hover ★, Alt+Click, or press P to pin",
+        "library.createPack": "New Pack",
+        "library.importPack": "Import ZIP",
+        "library.empty": "No packs yet",
+        "library.export": "Export",
+        "library.submit": "Submit",
+        "library.update": "Update",
+        "library.install": "Install",
+        "library.delete": "Delete",
+        "discover.searchPlaceholder": "Search packs…",
+        "discover.cachedNotice": "Offline: showing cached catalog; downloads may fail",
+        "discover.loading": "Loading pack catalog…",
+        "discover.unavailable": "Catalog unavailable",
+        "discover.unavailableFallback": "(check network or retry)",
+        "discover.retry": "Retry",
+        "discover.mirrorGuide": "You can switch catalog source under Settings → Catalog Source",
+        "discover.emptyMatch": "No matching packs",
+        "discover.emptyCatalog": "Catalog is empty",
+        "discover.downloading": "Downloading…",
+        "detail.back": "← Packs",
+        "detail.countUnit": "{n} items",
+        "detail.searchPlaceholder": "Search caption / keywords",
+        "detail.upload": "Upload Memes",
+        "detail.allTags": "All Categories",
+        "detail.search": "Search",
+        "detail.scan": "Scan New",
+        "detail.scanning": "Scanning…",
+        "detail.health": "Pack Health",
+        "detail.empty": "No matching memes",
+        "detail.edit": "Edit",
+        "detail.delete": "Delete",
+        "detail.editTitle": "Edit Meme",
+        "detail.uploadTitle": "Upload Meme",
+        "detail.uploadBatchTitle": "Batch Upload ({n} images)",
+        "batch.dropHint": "Drop images here or click to browse (multi-select supported)",
+        "batch.dropRelease": "Release to add images",
+        "batch.addMore": "Add More",
+        "batch.recognizeAll": "Batch AI Recognize",
+        "batch.recognizingAll": "Recognizing ({done}/{total})…",
+        "batch.uploadAll": "Upload All ({n})",
+        "batch.uploadingAll": "Uploading ({done}/{total})…",
+        "batch.clearQueue": "Clear Queue",
+        "batch.status.pending": "Pending",
+        "batch.status.recognizing": "Recognizing",
+        "batch.status.ready": "Ready",
+        "batch.status.uploading": "Uploading",
+        "batch.status.uploaded": "Uploaded",
+        "batch.status.error": "Failed",
+        "batch.retry": "Retry",
+        "batch.remove": "Remove",
+        "batch.defaultTag": "Apply Category to All",
+        "batch.tagPlaceholder": "Select category",
+        "batch.captionPlaceholder": "Caption (e.g. speechless)",
+        "batch.keywordsPlaceholder": "Keywords (space separated)",
+        "batch.concurrencyNote": "AI recognition runs up to 2 at a time; edit any item before upload",
+        "health.title": "Pack Health Audit",
+        "health.loading": "Inspecting pack health…",
+        "health.recheck": "Re-check",
+        "health.fixSafe": "Clean Noise & Dead Rows",
+        "health.fixing": "Fixing…",
+        "health.includeUnindexed": "Also index unindexed files ({n})",
+        "health.close": "Close",
+        "health.safeReminder": "Safe note: duplicate files are listed for manual review only and are never auto-deleted.",
+        "health.allClean": "All clean — no issues in this category.",
+        "health.summaryTotal": "Audited {total} indexed items",
+        "health.card.exactDuplicates": "Exact Dupes",
+        "health.card.captionDuplicates": "Caption Collisions",
+        "health.card.weakCaptions": "Weak Captions",
+        "health.card.boilerplateCount": "Boilerplate Tokens",
+        "health.card.deadRows": "Dead Rows",
+        "health.card.unindexedFiles": "Unindexed Files",
+        "health.fixDone": "Done: pruned {pruned} noisy keywords, removed {dead} dead rows, indexed {indexed} files",
+        "settings.group.source.title": "Sources & Recognition",
+        "settings.group.source.desc": "Catalog mirror, local scan directory, vision model & optional embeddings",
+        "settings.group.strategy.title": "Sending Strategy",
+        "settings.group.strategy.desc": "Control AI delivery mode, frequency, and companion prompt",
+        "settings.group.picker.title": "Quick Picker & Display",
+        "settings.group.picker.desc": "Composer picker behavior, chat layout, and IM resizing",
+        "settings.group.advanced.title": "Network & Advanced",
+        "settings.group.advanced.desc": "LAN access, language, redacted diagnostics, and AGENTS.md",
+        "settings.embedding.title": "Optional Semantic Search (Embedding · L4)",
+        "settings.embedding.note": "Off by default; falls back to zero-dep L1–L3 search when off or unavailable. Supports Ollama/vLLM/OpenAI-compatible APIs.",
+        "settings.embedding.on": "Enabled",
+        "settings.embedding.off": "Disabled",
+        "settings.embedding.baseUrl": "Base URL",
+        "settings.embedding.baseUrlPlaceholder": "e.g. https://api.openai.com/v1 or http://127.0.0.1:11434/v1",
+        "settings.embedding.model": "Model",
+        "settings.embedding.modelPlaceholder": "e.g. text-embedding-3-small or bge-m3",
+        "settings.embedding.apiKey": "API Key",
+        "settings.embedding.apiKeySaved": "Key saved; leave blank to keep unchanged",
+        "settings.embedding.apiKeyPlaceholder": "Optional (leave blank for local Ollama/vLLM)",
+        "settings.embedding.clearKey": "Clear saved key",
+        "settings.embedding.save": "Save",
+        "settings.embedding.test": "Test Connection",
+        "settings.embedding.testing": "Testing…",
+        "settings.embedding.sync": "Build / Sync Vectors",
+        "settings.embedding.syncing": "Syncing…",
+        "settings.embedding.saved": "Saved semantic search settings",
+        "settings.language.title": "Language",
+        "settings.language.auto": "System (Auto)",
+        "settings.language.zh": "中文",
+        "settings.language.en": "English",
+        "settings.language.hint": "Switch panel and quick picker UI language; Auto follows browser locale",
+        "settings.diagnostics.title": "Redacted Diagnostics",
+        "settings.diagnostics.copy": "Copy Redacted Diagnostics",
+        "settings.diagnostics.copying": "Generating…",
+        "settings.diagnostics.view": "View Report",
+        "settings.diagnostics.copied": "Diagnostics report copied to clipboard",
+        "settings.diagnostics.fallbackNotice": "Clipboard unavailable; please copy the redacted report from the dialog",
+        "settings.diagnostics.modalTitle": "Redacted Diagnostics Report",
+        "settings.diagnostics.hint": "Paths and secrets are redacted automatically for safe issue reporting",
+        "footer.like": "Enjoying dsh-meme?",
+        "footer.star": "⭐ Star on GitHub",
+        "footer.feedback": "💬 Feedback / Issue",
+        "common.cancel": "Cancel",
+        "common.save": "Save",
+        "common.saving": "Saving…",
+        "common.close": "Close",
+        "common.confirm": "Confirm",
+        "common.copy": "Copy"
+      }
+    };
+    function createTranslator(locale = "zh") {
+      const lang = resolveLocale(locale);
+      const dict = MESSAGES[lang] || MESSAGES.zh;
+      const fallback = MESSAGES.zh;
+      const t = (key, vars) => {
+        const template = key in dict ? dict[key] : key in fallback ? fallback[key] : String(key);
+        if (!vars || typeof vars !== "object") return template;
+        return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) => name in vars && vars[name] !== void 0 && vars[name] !== null ? String(vars[name]) : match);
+      };
+      t.locale = lang;
+      return t;
+    }
+
     // src/client/app-base.js
     function detectAppBase(doc, href) {
       const strip = (p) => String(p || "").replace(/\/+$/, "");
@@ -317,6 +722,26 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       memeLayoutMode = next;
       applyMemeLayout();
     }
+    var memeLocaleSetting = "auto";
+    var memeLocaleListeners = /* @__PURE__ */ new Set();
+    var getMemeLocale = () => memeLocaleSetting;
+    function setMemeLocale(locale) {
+      const next = normalizeLocaleSetting(locale);
+      if (next === memeLocaleSetting) return;
+      memeLocaleSetting = next;
+      for (const fn of memeLocaleListeners) {
+        try {
+          fn(next);
+        } catch (e) {
+        }
+      }
+    }
+    function subscribeMemeLocale(fn) {
+      if (typeof fn !== "function") return () => {
+      };
+      memeLocaleListeners.add(fn);
+      return () => memeLocaleListeners.delete(fn);
+    }
     var completedRemoteJobs = /* @__PURE__ */ new Set();
     var memeMutationOps = /* @__PURE__ */ new Set([
       "importMemePack",
@@ -330,7 +755,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       "update",
       "delete",
       "deleteTag",
-      "scanPack"
+      "scanPack",
+      "fixPackHealth"
     ]);
     function invalidateMemeLibrary() {
       memeLibraryRevision++;
@@ -513,10 +939,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-panel .switch.on:active::after{width:20px;transform:translateX(12px)}",
       ".meme-panel .switch:focus-visible{box-shadow:var(--mm-ring)}",
       // Form controls & buttons
-      ".meme-panel input[type=text],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}",
-      ".meme-panel input[type=text]:hover,.meme-panel select:hover,.meme-panel textarea:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1))}",
-      ".meme-panel input[type=text]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}",
-      ".meme-panel input[type=text]:focus-visible,.meme-panel select:focus-visible,.meme-panel textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring)}",
+      ".meme-panel input[type=text],.meme-panel input[type=password],.meme-panel select,.meme-panel textarea{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;font-size:13px;outline:none;transition:border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}",
+      ".meme-panel input[type=text]:hover,.meme-panel input[type=password]:hover,.meme-panel select:hover,.meme-panel textarea:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1))}",
+      ".meme-panel input[type=text]:focus,.meme-panel input[type=password]:focus,.meme-panel select:focus,.meme-panel textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}",
+      ".meme-panel input[type=text]:focus-visible,.meme-panel input[type=password]:focus-visible,.meme-panel select:focus-visible,.meme-panel textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring)}",
       ".meme-panel textarea{resize:vertical;font-family:inherit}",
       ".meme-panel button{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 12px;font-size:13px;cursor:pointer;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),transform .12s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}",
       ".meme-panel button:hover:not(:disabled){border-color:var(--mm-brand-border);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-2))}",
@@ -606,7 +1032,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-modal h3{margin:0;font-size:15px;font-weight:600}",
       ".meme-modal p{margin:0;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
       ".meme-modal .field{display:flex;flex-direction:column;gap:5px}",
-      ".meme-modal input[type=text],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}",
+      ".meme-modal input[type=text],.meme-modal input[type=password],.meme-modal select,.meme-modal textarea{box-sizing:border-box;width:100%}",
       ".meme-modal .field label{font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
       ".meme-modal .hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
       ".meme-modal .field.bad label{color:var(--mm-danger)}",
@@ -623,7 +1049,53 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".mm-dropzone:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
       ".mm-dropzone.has-file{padding:8px;border-style:solid;border-color:var(--dsw-alias-border-l1)}",
       ".mm-dropzone.is-dragover{border-color:var(--dsw-alias-brand-primary);border-style:dashed;background:var(--mm-brand-soft);transform:scale(1.015);box-shadow:0 0 0 4px var(--mm-brand-softer)}",
+      ".mm-dropzone-compact{padding:10px 12px;text-align:left}",
       ".mm-dropzone-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.45}",
+      // Batch upload queue
+      ".mm-batch-toolbar{align-items:center}",
+      ".mm-batch-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".mm-batch-item{display:flex;gap:10px;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--mm-card-bg);transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring)}",
+      ".mm-batch-item.is-uploaded{opacity:.72;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 36%,var(--dsw-alias-border-l1))}",
+      ".mm-batch-item.is-error{border-color:color-mix(in srgb,var(--mm-danger) 55%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--mm-danger) 4%,var(--mm-card-bg))}",
+      ".mm-batch-thumb{width:64px;height:64px;flex:none;border-radius:9px;background-color:var(--mm-matte-bg);background-size:contain,10px 10px;background-position:center center,0 0;background-repeat:no-repeat,repeat;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent)}",
+      ".mm-batch-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}",
+      ".mm-batch-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".mm-batch-name{flex:1;min-width:0;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".mm-batch-status{flex:none;font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--mm-subtle-bg);color:var(--dsw-alias-label-secondary);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 70%,transparent)}",
+      ".mm-batch-status.is-recognizing,.mm-batch-status.is-uploading{background:var(--mm-brand-soft);color:var(--dsw-alias-brand-primary);border-color:var(--mm-brand-border)}",
+      ".mm-batch-status.is-ready,.mm-batch-status.is-uploaded{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);border-color:var(--mm-brand-border)}",
+      ".mm-batch-status.is-error{background:var(--mm-danger-soft);color:var(--mm-danger);border-color:color-mix(in srgb,var(--mm-danger) 42%,transparent)}",
+      ".meme-panel .mm-batch-mini{padding:2px 8px;font-size:11px;border-radius:7px}",
+      ".mm-batch-err{font-size:11px;color:var(--mm-danger);line-height:1.4}",
+      ".mm-batch-inputs{display:grid;grid-template-columns:1fr 1fr;gap:6px}",
+      ".mm-batch-inputs input,.mm-batch-inputs select{padding:4px 8px;font-size:12px}",
+      // Pack Health Audit Modal
+      ".mm-health-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}",
+      ".meme-panel .mm-health-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:11px;background:var(--mm-subtle-bg);border:1px solid var(--dsw-alias-border-l1);text-align:left;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}",
+      ".meme-panel .mm-health-card.has-issue{border-color:color-mix(in srgb,var(--mm-danger) 38%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--mm-danger) 5%,var(--mm-subtle-bg))}",
+      ".meme-panel .mm-health-card.on{border-color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);box-shadow:0 0 0 2px var(--mm-brand-softer)}",
+      ".mm-health-num{font-size:18px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}",
+      ".mm-health-card.has-issue .mm-health-num{color:var(--mm-danger)}",
+      ".mm-health-card.on .mm-health-num{color:var(--dsw-alias-brand-primary)}",
+      ".mm-health-lbl{font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".mm-health-safe{font-size:11px;line-height:1.5;padding:7px 10px;border-radius:9px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent);color:var(--dsw-alias-label-secondary)}",
+      ".mm-health-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--mm-subtle-bg);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".mm-health-item{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:8px;background:var(--mm-card-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 65%,transparent)}",
+      ".mm-health-item-main{font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);word-break:break-all}",
+      ".mm-health-item-sub{font-size:11px;color:var(--dsw-alias-label-secondary);word-break:break-all}",
+      ".mm-health-empty{font-size:12px;color:var(--dsw-alias-label-secondary);text-align:center;padding:18px 8px}",
+      ".mm-health-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-primary);cursor:pointer}",
+      ".meme-panel .notice.mm-health-err{border-left-color:var(--mm-danger);border-color:color-mix(in srgb,var(--mm-danger) 36%,var(--dsw-alias-border-l1));background:var(--mm-danger-soft)}",
+      // Optional Embedding (L4) settings subsection
+      ".mm-embed-panel{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:11px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}",
+      ".mm-embed-field{display:flex;flex-direction:column;gap:4px}",
+      ".mm-embed-field label{font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
+      ".mm-embed-field input[type=text],.mm-embed-field input[type=password]{width:100%;box-sizing:border-box}",
+      ".mm-embed-clear{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap}",
+      ".mm-embed-status{font-size:11px;line-height:1.45;padding:6px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1)}",
+      ".mm-embed-status.is-ok{background:var(--mm-brand-softer);border-color:var(--mm-brand-border);color:var(--dsw-alias-label-primary)}",
+      ".mm-embed-status.is-err{background:var(--mm-danger-soft);border-color:color-mix(in srgb,var(--mm-danger) 42%,transparent);color:var(--mm-danger)}",
+      ".mm-embed-progress{margin-top:2px}",
       // Preview grid & directory browser list
       ".mk-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:300px;overflow:auto;padding:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
       ".mk-preview a{display:block;height:84px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background-size:contain;background-position:center;background-repeat:no-repeat;background-color:var(--mm-matte-bg);transition:border-color .15s var(--mm-ease-spring),transform .16s var(--mm-ease-spring)}",
@@ -639,7 +1111,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-panel .meme-footer a{color:var(--dsw-alias-brand-primary);text-decoration:none;white-space:nowrap}",
       ".meme-panel .meme-footer a:hover{text-decoration:underline}",
       // Reduced motion for panel
-      "@media (prefers-reduced-motion:reduce){.meme-panel .notice,.mk-tab-pane,.meme-modal-mask,.meme-modal,.mk-progress-unknown,.mk-progress-bar::after{animation:none!important}.meme-panel .switch,.meme-panel .switch::after,.meme-panel button,.meme-panel input,.meme-panel select,.meme-panel textarea,.meme-panel .mk-tab,.mk-card,.mk-cover-img,.meme-panel .meme-card,.meme-panel .meme-thumb,.mk-progress-bar,.mk-acts,.meme-panel .acts,.mm-dropzone,.mk-preview a{transition:none!important}.mk-card:hover,.mk-card:hover .mk-cover-img,.meme-panel .meme-card:hover,.meme-panel .meme-card:hover .meme-thumb,.meme-panel button:active:not(:disabled),.mm-dropzone.is-dragover,.mk-preview a:hover{transform:none!important}}"
+      "@media (prefers-reduced-motion:reduce){.meme-panel .notice,.mk-tab-pane,.meme-modal-mask,.meme-modal,.mk-progress-unknown,.mk-progress-bar::after{animation:none!important}.meme-panel .switch,.meme-panel .switch::after,.meme-panel button,.meme-panel input,.meme-panel select,.meme-panel textarea,.meme-panel .mk-tab,.mk-card,.mk-cover-img,.meme-panel .meme-card,.meme-panel .meme-thumb,.mk-progress-bar,.mk-acts,.meme-panel .acts,.mm-dropzone,.mk-preview a,.mm-batch-item,.meme-panel .mm-health-card{transition:none!important}.mk-card:hover,.mk-card:hover .mk-cover-img,.meme-panel .meme-card:hover,.meme-panel .meme-card:hover .meme-thumb,.meme-panel button:active:not(:disabled),.mm-dropzone.is-dragover,.mk-preview a:hover{transform:none!important}}"
     ].join("");
     var PICKER_CSS = [
       ".meme-trigger{" + SHARED_TOKENS + ";display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;cursor:pointer;color:var(--dsw-alias-label-secondary);background:transparent;border:none;line-height:1;outline:none;transition:background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),transform .14s var(--mm-ease-spring),box-shadow .16s var(--mm-ease-spring)}",
@@ -659,6 +1131,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-picker.mp-out .mp-body{animation:mp-picker-out .12s ease-in forwards}",
       "@keyframes mp-picker-in{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:none}}",
       "@keyframes mp-picker-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px) scale(.985)}}",
+      ".meme-picker .mp-modes{flex:none;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}",
+      ".meme-picker .mp-mode{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 8px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:500;cursor:pointer;outline:none;transition:background .15s var(--mm-ease-spring),color .15s var(--mm-ease-spring),border-color .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring),transform .12s var(--mm-ease-spring)}",
+      ".meme-picker .mp-mode:hover:not(.on){color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 52%,transparent)}",
+      ".meme-picker .mp-mode:active{transform:scale(.95)}",
+      ".meme-picker .mp-mode:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
+      ".meme-picker .mp-mode.on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:color-mix(in srgb,var(--dsw-alias-border-l1) 85%,transparent);box-shadow:var(--mm-shadow-sm);font-weight:600}",
+      ".meme-picker .mp-mode .n{font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}",
+      ".meme-picker .mp-mode.on .n{color:var(--dsw-alias-brand-primary);opacity:1}",
       ".meme-picker .mp-head{display:flex;gap:6px;align-items:center;flex:none}",
       ".meme-picker .mp-search{flex:1 1 auto;min-width:0;background:var(--mm-subtle-bg);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:5px 10px;font-size:12px;outline:none;transition:border-color .15s var(--mm-ease-spring),background .15s var(--mm-ease-spring),box-shadow .15s var(--mm-ease-spring)}",
       ".meme-picker .mp-search:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--mm-brand-soft)}",
@@ -690,6 +1170,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-picker .mp-cell:hover{border-color:var(--dsw-alias-brand-primary);transform:translateY(-2px) scale(1.04);box-shadow:var(--mm-shadow-md);z-index:1}",
       ".meme-picker .mp-cell:active{transform:scale(.92);transition-duration:70ms}",
       ".meme-picker .mp-cell:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:var(--mm-ring);transform:translateY(-2px) scale(1.04);z-index:1}",
+      ".meme-picker .mp-pin{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 80%,transparent);opacity:0;cursor:pointer;transition:opacity .14s var(--mm-ease-spring),transform .14s var(--mm-ease-spring),background .14s var(--mm-ease-spring),color .14s var(--mm-ease-spring)}",
+      ".meme-picker .mp-cell:hover .mp-pin,.meme-picker .mp-cell:focus-visible .mp-pin,.meme-picker .mp-pin.on{opacity:1}",
+      ".meme-picker .mp-pin:hover{transform:scale(1.1);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}",
+      ".meme-picker .mp-pin.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 4px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}",
+      "@media (hover:none){.meme-picker .mp-pin{opacity:.78}}",
       ".meme-picker .mp-empty{color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}",
       // Loading shimmer state
       ".meme-picker .mp-loading{display:flex;flex-direction:column;gap:8px;padding:2px 0}",
@@ -706,7 +1191,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-picker .mp-hover-cap{font-size:12px;font-weight:500;line-height:1.45;color:var(--dsw-alias-label-primary);max-height:3.9em;overflow:hidden;word-break:break-word}",
       ".meme-picker .mp-hover-file{font-size:10px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}",
       // Reduced motion for picker & trigger
-      "@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body,.meme-picker .mp-filters,.meme-picker .mp-hover-card,.meme-picker .mp-skeleton{animation:none!important}.meme-trigger,.meme-trigger svg,.meme-picker .mp-search,.meme-picker .mp-clear,.meme-picker .mp-toggle .caret,.meme-picker .mp-tag,.meme-picker .mp-cell{transition:none!important}.meme-trigger:hover svg,.meme-trigger:active,.meme-trigger.active svg,.meme-picker .mp-cell:hover,.meme-picker .mp-cell:active,.meme-picker .mp-cell:focus-visible,.meme-picker .mp-tag:active,.meme-picker .mp-clear:active{transform:none!important}}"
+      "@media (prefers-reduced-motion:reduce){.meme-picker.mp-in .mp-body,.meme-picker.mp-out .mp-body,.meme-picker .mp-filters,.meme-picker .mp-hover-card,.meme-picker .mp-skeleton{animation:none!important}.meme-trigger,.meme-trigger svg,.meme-picker .mp-mode,.meme-picker .mp-search,.meme-picker .mp-clear,.meme-picker .mp-toggle .caret,.meme-picker .mp-tag,.meme-picker .mp-cell,.meme-picker .mp-pin{transition:none!important}.meme-trigger:hover svg,.meme-trigger:active,.meme-trigger.active svg,.meme-picker .mp-mode:active,.meme-picker .mp-cell:hover,.meme-picker .mp-cell:active,.meme-picker .mp-cell:focus-visible,.meme-picker .mp-pin:hover,.meme-picker .mp-tag:active,.meme-picker .mp-clear:active{transform:none!important}}"
     ].join("");
     var ZOOM_CSS = [
       'img[data-meme-img],[data-slot="conversation.chat.node"] img{cursor:zoom-in}',
@@ -1201,33 +1686,118 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       };
     }
 
-    // src/shared/constants.js
-    var QQ_SEND_EDGES = [200, 300, 400, 450];
-    var QQ_SEND_DEFAULT_EDGE = 300;
-    var TAG_ZH = {
-      angry: "生气",
-      happy: "开心",
-      sad: "难过",
-      shy: "害羞",
-      confused: "困惑",
-      daily: "日常",
-      surprised: "惊讶",
-      sleep: "睡觉",
-      meow: "喵喵",
-      morning: "早上好",
-      work: "上班",
-      like: "喜欢",
-      see: "看看",
-      reply: "回复",
-      sigh: "叹气",
-      baka: "笨蛋",
-      fool: "傻瓜",
-      givemoney: "给钱",
-      color: "彩色",
-      cpu: "CPU"
-    };
-    var tagZh = (t) => TAG_ZH[t] || t;
-    var tagLabel = (t) => TAG_ZH[t] ? tagZh(t) + " (" + t + ")" : t;
+    // src/client/picker/history.js
+    var RECENT_STORAGE_KEY = "dsh-meme:recent";
+    var PINNED_STORAGE_KEY = "dsh-meme:pinned";
+    var RECENT_MAX = 24;
+    var cachedStorage = null;
+    var memRecent = null;
+    var memPinned = null;
+    function getStorage() {
+      try {
+        if (typeof localStorage !== "undefined" && localStorage && typeof localStorage.getItem === "function" && typeof localStorage.setItem === "function") {
+          return localStorage;
+        }
+      } catch (e) {
+      }
+      return null;
+    }
+    function syncStorageRef() {
+      const storage = getStorage();
+      if (storage !== cachedStorage) {
+        cachedStorage = storage;
+        memRecent = null;
+        memPinned = null;
+      }
+      return storage;
+    }
+    function memeHistoryKey(memeOrKey) {
+      if (typeof memeOrKey === "string") return memeOrKey.trim();
+      if (!memeOrKey || typeof memeOrKey !== "object") return "";
+      return String(memeOrKey.url || memeOrKey.path || "").trim();
+    }
+    function readListFromStorage(storage, storageKey, limit) {
+      if (!storage) return [];
+      try {
+        const raw = storage.getItem(storageKey);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        const out = [];
+        const seen = /* @__PURE__ */ new Set();
+        for (const item of parsed) {
+          const key = typeof item === "string" ? item.trim() : "";
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          out.push(key);
+          if (limit && out.length >= limit) break;
+        }
+        return out;
+      } catch (e) {
+        return [];
+      }
+    }
+    function writeListToStorage(storage, storageKey, list) {
+      if (!storage) return;
+      try {
+        storage.setItem(storageKey, JSON.stringify(list));
+      } catch (e) {
+      }
+    }
+    function ensureRecent() {
+      const storage = syncStorageRef();
+      if (memRecent === null) {
+        memRecent = readListFromStorage(storage, RECENT_STORAGE_KEY, RECENT_MAX);
+      }
+      return { storage, list: memRecent };
+    }
+    function ensurePinned() {
+      const storage = syncStorageRef();
+      if (memPinned === null) {
+        memPinned = new Set(readListFromStorage(storage, PINNED_STORAGE_KEY, 0));
+      }
+      return { storage, set: memPinned };
+    }
+    function getRecentKeys() {
+      return ensureRecent().list.slice();
+    }
+    function recordRecentMeme(memeOrKey) {
+      const key = memeHistoryKey(memeOrKey);
+      const { storage, list } = ensureRecent();
+      if (!key) return list.slice();
+      const next = [key, ...list.filter((k) => k !== key)].slice(0, RECENT_MAX);
+      memRecent = next;
+      writeListToStorage(storage, RECENT_STORAGE_KEY, next);
+      return next.slice();
+    }
+    function getPinnedKeys() {
+      return [...ensurePinned().set];
+    }
+    function isPinnedMeme(memeOrKey) {
+      const key = memeHistoryKey(memeOrKey);
+      if (!key) return false;
+      return ensurePinned().set.has(key);
+    }
+    function togglePinnedMeme(memeOrKey) {
+      const key = memeHistoryKey(memeOrKey);
+      if (!key) return false;
+      const { storage, set } = ensurePinned();
+      let pinned;
+      if (set.has(key)) {
+        set.delete(key);
+        pinned = false;
+      } else {
+        set.add(key);
+        pinned = true;
+      }
+      writeListToStorage(storage, PINNED_STORAGE_KEY, [...set]);
+      return pinned;
+    }
+    function clearHistoryCache() {
+      memRecent = null;
+      memPinned = null;
+      cachedStorage = null;
+    }
 
     // src/client/picker/layout.js
     var PICKER_MAX_CELLS = 240;
@@ -1264,11 +1834,66 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const tokens = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
       if (tokens.length) {
         rows = rows.filter((m) => {
-          const hay = ((m.tag || "") + " " + tagZh(m.tag || "") + " " + (m.caption || "") + " " + (m.keywords || "") + " " + (m.file_name || "")).toLowerCase();
+          const tag = String(m.tag || "");
+          const hay = (tag + " " + tagZh(tag) + " " + (TAG_EN[tag] || "") + " " + (m.caption || "") + " " + (m.keywords || "") + " " + (m.file_name || "")).toLowerCase();
           return tokens.every((t) => hay.includes(t));
         });
       }
       return rows;
+    }
+    function nextGridIndex(currentIndex, key, total, columns = 5) {
+      const n = Math.floor(Number(total) || 0);
+      if (n <= 0) return -1;
+      const cols = Math.max(1, Math.floor(Number(columns) || 5));
+      const cur = Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex < n ? currentIndex : -1;
+      switch (key) {
+        case "Home":
+          return 0;
+        case "End":
+          return n - 1;
+        case "ArrowRight":
+          return cur < 0 ? 0 : Math.min(n - 1, cur + 1);
+        case "ArrowLeft":
+          return cur < 0 ? 0 : Math.max(0, cur - 1);
+        case "ArrowDown": {
+          if (cur < 0) return 0;
+          const nextRowStart = (Math.floor(cur / cols) + 1) * cols;
+          if (nextRowStart >= n) return cur;
+          return Math.min(n - 1, cur + cols);
+        }
+        case "ArrowUp":
+          if (cur < 0) return 0;
+          return cur >= cols ? cur - cols : cur;
+        default:
+          return -1;
+      }
+    }
+    function computeGridColumns(gridEl, fallback = 5) {
+      const def = Math.max(1, Math.floor(Number(fallback) || 5));
+      if (!gridEl) return def;
+      try {
+        const kids = gridEl.children;
+        if (kids && kids.length >= 2 && typeof kids[0].getBoundingClientRect === "function") {
+          const firstTop = kids[0].getBoundingClientRect().top;
+          if (Number.isFinite(firstTop)) {
+            let count = 1;
+            while (count < kids.length) {
+              const r = kids[count].getBoundingClientRect();
+              if (!Number.isFinite(r.top) || Math.abs(r.top - firstTop) > 4) break;
+              count++;
+            }
+            if (count >= 1 && (count < kids.length || !gridEl.clientWidth)) {
+              if (count < kids.length) return count;
+            }
+          }
+        }
+        const width = Number(gridEl.clientWidth) || (typeof gridEl.getBoundingClientRect === "function" ? Number(gridEl.getBoundingClientRect().width) : 0);
+        if (width > 0) {
+          return Math.max(1, Math.floor((width - 4 + 8) / (76 + 8)));
+        }
+      } catch (e) {
+      }
+      return def;
     }
     function fitPanelHeight(natural, available, floor = 180, cap = Infinity) {
       const min = Number(floor) > 0 ? Number(floor) : 180;
@@ -1612,12 +2237,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
     function makeMemeButton(store) {
       return function MemeButton() {
         const snap = react_default.useSyncExternalStore(store.subscribe, store.get);
+        const localeSetting = react_default.useSyncExternalStore(subscribeMemeLocale, getMemeLocale);
+        const label = createTranslator(resolveLocale(localeSetting))("picker.title");
         const open = !!(snap && snap.open);
         return react_default.createElement("button", {
           type: "button",
           className: open ? "meme-trigger active" : "meme-trigger",
-          title: "表情包",
-          "aria-label": "表情包",
+          title: label,
+          "aria-label": label,
           "aria-expanded": open ? "true" : "false",
           onClick: (e) => {
             e.preventDefault();
@@ -1648,34 +2275,95 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         return 0;
       }
     };
-    function PickerGridInner({ cells, cellKeys, onPick, onCellEnter, onCellLeave, onCellBlur }) {
+    function PickerGridInner({
+      cells,
+      cellKeys,
+      pinnedSet,
+      onPick,
+      onTogglePin,
+      onCellEnter,
+      onCellLeave,
+      onCellBlur,
+      onCellKeyDown,
+      gridRef,
+      cellRefsRef,
+      pinLabel,
+      unpinLabel,
+      fallbackAriaLabel
+    }) {
       const h = react_default.createElement;
-      return h("div", { className: "mp-grid" }, cells.map((m, i) => h("div", {
-        key: cellKeys[i],
-        className: "mp-cell",
-        role: "button",
-        tabIndex: 0,
-        "aria-label": m.caption || m.file_name || "表情包",
-        // 刻意不给 title：避免原生 tooltip 压在悬浮预览之上
-        onClick: (e) => onPick(m, e),
-        onKeyDown: (e) => {
-          if (!e || e.key !== "Enter" && e.key !== " ") return;
-          if (typeof e.preventDefault === "function") e.preventDefault();
-          onPick(m, e);
-        },
-        onPointerEnter: (e) => onCellEnter(m, e),
-        onPointerLeave: onCellLeave,
-        onFocus: (e) => {
-          if (typeof onCellEnter === "function") onCellEnter(m, e);
-        },
-        onBlur: (e) => {
-          if (typeof onCellBlur === "function") onCellBlur(e);
-        },
-        style: { backgroundImage: matteStickerBg(absAppPath(m.url)) }
-      })));
+      const canPin = typeof onTogglePin === "function";
+      if (cellRefsRef && Array.isArray(cellRefsRef.current)) {
+        cellRefsRef.current.length = cells.length;
+      }
+      return h("div", {
+        className: "mp-grid",
+        ref: gridRef || void 0,
+        role: "grid"
+      }, cells.map((m, i) => {
+        const histKey = memeHistoryKey(m);
+        const isPinned = !!(pinnedSet && histKey && pinnedSet.has(histKey));
+        return h(
+          "div",
+          {
+            key: cellKeys[i],
+            ref: cellRefsRef ? (el) => {
+              cellRefsRef.current[i] = el;
+            } : void 0,
+            className: "mp-cell" + (isPinned ? " is-pinned" : ""),
+            role: "button",
+            tabIndex: 0,
+            "data-cell-index": String(i),
+            "aria-label": m.caption || m.file_name || fallbackAriaLabel || "表情包",
+            // 刻意不给 title：避免原生 tooltip 压在悬浮预览之上
+            onClick: (e) => {
+              if (e && e.altKey && canPin) {
+                if (typeof e.preventDefault === "function") e.preventDefault();
+                if (typeof e.stopPropagation === "function") e.stopPropagation();
+                onTogglePin(m);
+                return;
+              }
+              onPick(m, e);
+            },
+            onKeyDown: (e) => {
+              if (typeof onCellKeyDown === "function") {
+                onCellKeyDown(i, m, e);
+                return;
+              }
+              if (!e || e.key !== "Enter" && e.key !== " ") return;
+              if (typeof e.preventDefault === "function") e.preventDefault();
+              onPick(m, e);
+            },
+            onPointerEnter: (e) => onCellEnter(m, e),
+            onPointerLeave: onCellLeave,
+            onFocus: (e) => {
+              if (typeof onCellEnter === "function") onCellEnter(m, e);
+            },
+            onBlur: (e) => {
+              if (typeof onCellBlur === "function") onCellBlur(e);
+            },
+            style: { backgroundImage: matteStickerBg(absAppPath(m.url)) }
+          },
+          canPin ? h("span", {
+            className: "mp-pin" + (isPinned ? " on" : ""),
+            role: "button",
+            tabIndex: -1,
+            "aria-label": isPinned ? unpinLabel || "取消收藏" : pinLabel || "收藏",
+            "aria-pressed": isPinned ? "true" : "false",
+            onPointerDown: (e) => {
+              if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+            },
+            onClick: (e) => {
+              if (e && typeof e.preventDefault === "function") e.preventDefault();
+              if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+              onTogglePin(m);
+            }
+          }, "★") : null
+        );
+      }));
     }
     var PickerGrid = memoize(PickerGridInner);
-    function HoverPreview({ open, hoverStore, keepRef, placePreviewRef }) {
+    function HoverPreview({ open, hoverStore, keepRef, placePreviewRef, locale = "zh" }) {
       const h = react_default.createElement;
       const hover = react_default.useSyncExternalStore(hoverStore.subscribe, hoverStore.get);
       const previewRef = react_default.useRef(null);
@@ -1732,7 +2420,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           "div",
           { className: "mp-hover-card" },
           h("div", { className: "mp-hover-img", style: { backgroundImage: matteStickerBg(absAppPath(hover.meme.url)) } }),
-          hover.meme.tag ? h("span", { className: "mp-hover-tag" }, tagZh(hover.meme.tag)) : null,
+          hover.meme.tag ? h("span", { className: "mp-hover-tag" }, tagDisplay(hover.meme.tag, locale)) : null,
           h("div", { className: "mp-hover-cap" }, hover.meme.caption || hover.meme.file_name),
           hover.meme.caption ? h("div", { className: "mp-hover-file" }, hover.meme.file_name) : null
         )
@@ -1744,6 +2432,9 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const actions = props.inputActions;
       const useLiveInput = typeof props.useInput === "function" ? props.useInput : (() => null);
       const inputState = useLiveInput((s) => s);
+      const localeSetting = react_default.useSyncExternalStore(subscribeMemeLocale, getMemeLocale);
+      const locale = resolveLocale(localeSetting);
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
       const [data, setData] = react_default.useState(() => getPickerCache() || {
         packs: [],
         memes: [],
@@ -1752,16 +2443,23 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       });
       const [loaded, setLoaded] = react_default.useState(() => !!getPickerCache());
       const [attachedCount, setAttachedCount] = react_default.useState(0);
+      const [mode, setMode] = react_default.useState("all");
       const [q, setQ] = react_default.useState("");
       const [selPacks, setSelPacks] = react_default.useState([]);
       const [selTags, setSelTags] = react_default.useState([]);
       const [showFilters, setShowFilters] = react_default.useState(() => getPickerFiltersOpen());
       const [entering, setEntering] = react_default.useState(false);
+      const [recentKeys, setRecentKeys] = react_default.useState(() => getRecentKeys());
+      const [pinnedKeys, setPinnedKeys] = react_default.useState(() => getPinnedKeys());
       const openRef = react_default.useRef(open);
       openRef.current = open;
       const enteringRef = react_default.useRef(entering);
       enteringRef.current = entering;
+      const qRef = react_default.useRef(q);
+      qRef.current = q;
       const panelRef = react_default.useRef(null);
+      const gridRef = react_default.useRef(null);
+      const cellRefsRef = react_default.useRef([]);
       const pickingRef = react_default.useRef(false);
       const keepRef = react_default.useRef(null);
       const placePreviewRef = react_default.useRef(null);
@@ -1793,6 +2491,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       }, []);
       react_default.useEffect(() => {
         if (!open) return;
+        setRecentKeys(getRecentKeys());
+        setPinnedKeys(getPinnedKeys());
         let alive = true;
         const revision = memeLibraryRevision;
         fetch(absAppPath("/dsh-memes-api?packId=all")).then((r) => r.json()).then((res) => {
@@ -1804,6 +2504,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             pickerAttachImage: res.pickerAttachImage === true
           };
           setPickerCache(next);
+          if (typeof res.locale === "string" && res.locale) setMemeLocale(res.locale);
           if (res.recentCaptionUrls && typeof res.recentCaptionUrls === "object") {
             syncRecentCaptionUrls(res.recentCaptionUrls, (u) => absMemeUrl(u));
           }
@@ -1819,13 +2520,27 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       react_default.useEffect(() => {
         if (!open) return;
         const onDown = (e) => {
-          const t = e && e.target;
-          if (t && t.closest && !t.closest(".meme-picker") && !t.closest(".meme-trigger")) {
+          const tEl = e && e.target;
+          if (tEl && tEl.closest && !tEl.closest(".meme-picker") && !tEl.closest(".meme-trigger")) {
+            store.set(false);
+          }
+        };
+        const onKey = (e) => {
+          if (!e || e.key !== "Escape" || e.defaultPrevented) return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          if (qRef.current) {
+            setQ("");
+          } else {
             store.set(false);
           }
         };
         document.addEventListener("pointerdown", onDown);
-        return () => document.removeEventListener("pointerdown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+          document.removeEventListener("pointerdown", onDown);
+          document.removeEventListener("keydown", onKey);
+        };
       }, [open]);
       react_default.useEffect(() => {
         if (open) return;
@@ -1836,7 +2551,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const useLayout = typeof react_default.useLayoutEffect === "function" ? react_default.useLayoutEffect : react_default.useEffect;
       useLayout(() => {
         layout.onLayoutSync(loaded);
-      }, [open, loaded, data, q, selPacks, selTags, showFilters]);
+      }, [open, loaded, data, mode, q, selPacks, selTags, showFilters]);
       react_default.useEffect(() => {
         if (!open) return;
         const win = typeof window !== "undefined" ? window : null;
@@ -1883,6 +2598,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           if (ro) ro.disconnect();
         };
       }, [open]);
+      const onClosePicker = react_default.useCallback(() => {
+        latestRef.current.store.set(false);
+      }, []);
+      const onTogglePin = react_default.useCallback((m) => {
+        if (!m) return;
+        togglePinnedMeme(m);
+        setPinnedKeys(getPinnedKeys());
+      }, []);
       const onPick = react_default.useCallback(async (m) => {
         if (!m || pickingRef.current) return;
         pickingRef.current = true;
@@ -1917,6 +2640,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           }
         };
         try {
+          setRecentKeys(recordRecentMeme(m));
           if (curData.pickerSendOnClick !== false) {
             const cur = draftOf();
             const attached = await attachMeme(m);
@@ -1984,18 +2708,88 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         setPickerFiltersOpen(next);
         setShowFilters(next);
       };
-      const tagCounts = react_default.useMemo(() => pickerTagCounts(data.memes, selPacks), [data.memes, selPacks]);
-      const rows = react_default.useMemo(() => pickerFilter(data.memes, selPacks, selTags, q), [data.memes, selPacks, selTags, q]);
+      const memeByKey = react_default.useMemo(() => {
+        const map = /* @__PURE__ */ new Map();
+        for (const m of data.memes) {
+          const k = memeHistoryKey(m);
+          if (k && !map.has(k)) map.set(k, m);
+        }
+        return map;
+      }, [data.memes]);
+      const recentMemes = react_default.useMemo(() => {
+        const out = [];
+        for (const k of recentKeys) {
+          const hit = memeByKey.get(k);
+          if (hit) out.push(hit);
+        }
+        return out;
+      }, [recentKeys, memeByKey]);
+      const pinnedMemes = react_default.useMemo(() => {
+        const out = [];
+        for (const k of pinnedKeys) {
+          const hit = memeByKey.get(k);
+          if (hit) out.push(hit);
+        }
+        return out;
+      }, [pinnedKeys, memeByKey]);
+      const pinnedSet = react_default.useMemo(() => new Set(pinnedKeys), [pinnedKeys]);
+      const modeBase = mode === "recent" ? recentMemes : mode === "pinned" ? pinnedMemes : data.memes;
+      const tagCounts = react_default.useMemo(() => pickerTagCounts(modeBase, selPacks), [modeBase, selPacks]);
+      const rows = react_default.useMemo(() => pickerFilter(modeBase, selPacks, selTags, q), [modeBase, selPacks, selTags, q]);
       const cells = react_default.useMemo(() => rows.slice(0, PICKER_MAX_CELLS), [rows]);
       const gridCellKeys = react_default.useMemo(() => uniqueKeys(cells), [cells]);
       const packChips = react_default.useMemo(() => {
         const packCounts = /* @__PURE__ */ new Map();
-        for (const row of data.memes) {
+        for (const row of modeBase) {
           const pid = packOfUrl(row.url);
           if (pid) packCounts.set(pid, (packCounts.get(pid) || 0) + 1);
         }
-        return data.packs.map((p) => ({ id: p.id, name: p.name || p.id, count: packCounts.get(p.id) || p.count || 0 })).filter((p) => p.count > 0);
-      }, [data.memes, data.packs]);
+        return data.packs.map((p) => ({ id: p.id, name: p.name || p.id, count: packCounts.get(p.id) || (mode === "all" ? p.count || 0 : 0) })).filter((p) => p.count > 0);
+      }, [modeBase, data.packs, mode]);
+      const focusCellAt = react_default.useCallback((index, fallbackGridEl) => {
+        if (index < 0 || index >= cells.length) return false;
+        const gridEl = gridRef.current || fallbackGridEl || (panelRef.current && typeof panelRef.current.querySelector === "function" ? panelRef.current.querySelector(".mp-grid") : null);
+        const targetEl = cellRefsRef.current && cellRefsRef.current[index] || gridEl && gridEl.children && gridEl.children[index] || null;
+        if (!targetEl) return false;
+        try {
+          if (typeof targetEl.focus === "function") targetEl.focus();
+        } catch (e) {
+        }
+        if (typeof targetEl.getBoundingClientRect === "function") {
+          onCellEnter(cells[index], { currentTarget: targetEl });
+        }
+        return true;
+      }, [cells, onCellEnter]);
+      const onCellKeyDown = react_default.useCallback((index, meme, e) => {
+        if (!e) return;
+        const key = e.key;
+        if (key === "Enter" || key === " ") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          onPick(meme, e);
+          return;
+        }
+        if (key === "p" || key === "P") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          onTogglePin(meme);
+          return;
+        }
+        if (key === "Escape") {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          onClosePicker();
+          return;
+        }
+        const gridEl = gridRef.current || e.currentTarget && e.currentTarget.parentElement || null;
+        const cols = computeGridColumns(gridEl, 5);
+        const nextIdx = nextGridIndex(index, key, cells.length, cols);
+        if (nextIdx >= 0) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          focusCellAt(nextIdx, gridEl);
+        }
+      }, [cells.length, onPick, onTogglePin, onClosePicker, focusCellAt]);
+      const emptyText = mode === "recent" && recentMemes.length === 0 ? t("picker.emptyRecent") : mode === "pinned" && pinnedMemes.length === 0 ? t("picker.emptyPinned") : t("picker.emptyMatch");
       return h(
         "div",
         {
@@ -2003,7 +2797,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           ref: panelRef,
           "data-meme-picker": "1",
           onClick: (e) => e.stopPropagation(),
-          onWheel: () => hoverStore.set(null)
+          onWheel: () => hoverStore.set(null),
+          onKeyDown: (e) => {
+            if (!e || e.key !== "Escape") return;
+            if (typeof e.preventDefault === "function") e.preventDefault();
+            if (typeof e.stopPropagation === "function") e.stopPropagation();
+            if (q) setQ("");
+            else store.set(false);
+          }
         },
         h(
           "div",
@@ -2016,32 +2817,70 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           },
           h(
             "div",
+            { className: "mp-modes", role: "tablist", "aria-label": t("picker.title") },
+            h("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": mode === "all" ? "true" : "false",
+              className: "mp-mode" + (mode === "all" ? " on" : ""),
+              onClick: () => setMode("all")
+            }, t("picker.modeAll"), data.memes.length > 0 ? h("span", { className: "n" }, String(data.memes.length)) : null),
+            h("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": mode === "recent" ? "true" : "false",
+              className: "mp-mode" + (mode === "recent" ? " on" : ""),
+              onClick: () => setMode("recent")
+            }, t("picker.modeRecent"), recentMemes.length > 0 ? h("span", { className: "n" }, String(recentMemes.length)) : null),
+            h("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": mode === "pinned" ? "true" : "false",
+              className: "mp-mode" + (mode === "pinned" ? " on" : ""),
+              onClick: () => setMode("pinned")
+            }, t("picker.modePinned"), pinnedMemes.length > 0 ? h("span", { className: "n" }, String(pinnedMemes.length)) : null)
+          ),
+          h(
+            "div",
             { className: "mp-head" },
             h("input", {
               type: "text",
               className: "mp-search",
               value: q,
-              placeholder: "搜索描述 / 关键词…",
+              placeholder: t("picker.searchPlaceholder"),
               onChange: (e) => setQ(e.target.value),
               onKeyDown: (e) => {
+                if (!e) return;
+                if (e.key === "ArrowDown" && cells.length > 0) {
+                  if (typeof e.preventDefault === "function") e.preventDefault();
+                  if (typeof e.stopPropagation === "function") e.stopPropagation();
+                  focusCellAt(0);
+                  return;
+                }
                 if (e.key === "Escape") {
-                  setQ("");
-                  if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+                  if (typeof e.preventDefault === "function") e.preventDefault();
+                  if (typeof e.stopPropagation === "function") e.stopPropagation();
+                  if (q) {
+                    setQ("");
+                  } else {
+                    if (e.currentTarget && typeof e.currentTarget.blur === "function") e.currentTarget.blur();
+                    store.set(false);
+                  }
                 }
               }
             }),
-            hasFilter ? h("button", { type: "button", className: "mp-clear", onClick: clearAll }, "清空") : null,
+            hasFilter ? h("button", { type: "button", className: "mp-clear", onClick: clearAll }, t("picker.clear")) : null,
             h("button", {
               type: "button",
               className: "mp-tag mp-toggle" + (showFilters ? " open" : "") + (selCount ? " on" : ""),
-              title: showFilters ? "收起筛选" : "展开筛选(按图库 / 情绪挑图)",
+              title: showFilters ? t("picker.filterCollapse") : t("picker.filterExpand"),
               "aria-expanded": showFilters ? "true" : "false",
               onClick: toggleFilters
-            }, "筛选" + (selCount ? " " + selCount : ""), h("span", { className: "caret", "aria-hidden": "true" }, "▼")),
+            }, t("picker.filter") + (selCount ? " " + selCount : ""), h("span", { className: "caret", "aria-hidden": "true" }, "▼")),
             h("span", {
               className: "mp-count",
-              title: attachedCount > 0 ? "已加入输入框,可继续点选;关闭面板后按回车一起发送" : void 0
-            }, "共 " + rows.length + " 张" + (attachedCount > 0 ? " · 已加入 " + attachedCount + " 张" : ""))
+              title: attachedCount > 0 ? t("picker.attachedTitle") : void 0
+            }, t("picker.count", { n: rows.length }) + (attachedCount > 0 ? t("picker.attached", { n: attachedCount }) : ""))
           ),
           showFilters ? h(
             "div",
@@ -2049,47 +2888,55 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             packChips.length ? h(
               "div",
               { className: "mp-filter-row" },
-              h("span", { className: "mp-filter-label" }, "图库"),
+              h("span", { className: "mp-filter-label" }, t("picker.pack")),
               packChips.map((p) => h("button", {
                 type: "button",
                 key: p.id,
                 className: "mp-tag" + (selPacks.includes(p.id) ? " on" : ""),
-                title: "点一下只看这个图库;再点取消。都不点 = 全部图库",
+                title: locale === "en" ? "Click to filter this pack; click again to clear" : "点一下只看这个图库;再点取消。都不点 = 全部图库",
                 onClick: () => toggle(selPacks, setSelPacks, p.id)
               }, p.name, h("span", { className: "n" }, String(p.count))))
             ) : null,
             tagCounts.length ? h(
               "div",
               { className: "mp-filter-row" },
-              h("span", { className: "mp-filter-label" }, "情绪"),
-              tagCounts.map((t) => h("button", {
+              h("span", { className: "mp-filter-label" }, t("picker.mood")),
+              tagCounts.map((tg) => h("button", {
                 type: "button",
-                key: t.tag,
-                className: "mp-tag" + (selTags.includes(t.tag) ? " on" : ""),
-                title: "点一下只看这个情绪;再点取消。都不点 = 全部情绪",
-                onClick: () => toggle(selTags, setSelTags, t.tag)
-              }, tagZh(t.tag), h("span", { className: "n" }, String(t.count))))
+                key: tg.tag,
+                className: "mp-tag" + (selTags.includes(tg.tag) ? " on" : ""),
+                title: locale === "en" ? "Click to filter this mood; click again to clear" : "点一下只看这个情绪;再点取消。都不点 = 全部情绪",
+                onClick: () => toggle(selTags, setSelTags, tg.tag)
+              }, tagDisplay(tg.tag, locale), h("span", { className: "n" }, String(tg.count))))
             ) : null
           ) : null,
-          data.memes.length === 0 ? loaded ? h("div", { className: "mp-empty" }, "还没有可发的表情包") : h(
+          data.memes.length === 0 ? loaded ? h("div", { className: "mp-empty" }, t("picker.emptyLibrary")) : h(
             "div",
-            { className: "mp-loading", role: "status", "aria-label": "加载中…" },
+            { className: "mp-loading", role: "status", "aria-label": t("picker.loading") },
             h(
               "div",
               { className: "mp-skeleton-grid", "aria-hidden": "true" },
               SKELETON_CELLS.map((idx) => h("div", { key: idx, className: "mp-skeleton" }))
             ),
-            h("div", { className: "mp-loading-text" }, "加载中…")
-          ) : rows.length === 0 ? h("div", { className: "mp-empty" }, "没有匹配的表情包") : h(PickerGrid, {
+            h("div", { className: "mp-loading-text" }, t("picker.loading"))
+          ) : rows.length === 0 ? h("div", { className: "mp-empty" }, emptyText) : h(PickerGrid, {
             cells,
             cellKeys: gridCellKeys,
+            pinnedSet,
             onPick,
+            onTogglePin,
             onCellEnter,
             onCellLeave,
-            onCellBlur
+            onCellBlur,
+            onCellKeyDown,
+            gridRef,
+            cellRefsRef,
+            pinLabel: t("picker.pin"),
+            unpinLabel: t("picker.unpin"),
+            fallbackAriaLabel: t("picker.title")
           })
         ),
-        h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef })
+        h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef, locale })
       );
     }
     function MemeBoardGate(props) {
@@ -2319,11 +3166,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         }
       };
       react_default.useEffect(() => () => revokeUpPreview(), []);
-      const closeUploadModal = () => {
+      const clearSingleFile = () => {
         revokeUpPreview();
         upData64Ref.current = "";
         upReadPromiseRef.current = null;
-        setUploadOpen(false);
         setUpFile(null);
         setUpData64("");
         setUpPreview("");
@@ -2331,6 +3177,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         setUpNewTag("");
         setUpCaption("");
         setUpKeywords("");
+      };
+      const closeUploadModal = () => {
+        clearSingleFile();
+        setUploadOpen(false);
       };
       const acceptFile = (file) => {
         if (!file) return;
@@ -2441,6 +3291,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         uploadOpen,
         setUploadOpen,
         closeUploadModal,
+        clearSingleFile,
         upTag,
         setUpTag,
         upNewTag,
@@ -2458,6 +3309,381 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         onDropFile,
         onRecognize,
         onConfirmUpload
+      };
+    }
+
+    // src/client/panel/hooks/useBatchUpload.js
+    var BATCH_RECOGNIZE_CONCURRENCY = 2;
+    var VALID_IMAGE_RE = /\.(jpg|jpeg|png|gif|webp)$/i;
+    var VALID_TAG_RE = /^[a-z0-9_-]+$/;
+    async function runWithConcurrency(items, limit, worker) {
+      const list = Array.isArray(items) ? items : [];
+      const cap = Math.max(1, Math.floor(Number(limit) || 1));
+      const results = new Array(list.length);
+      let nextIndex = 0;
+      const runWorker = async () => {
+        while (nextIndex < list.length) {
+          const idx = nextIndex++;
+          results[idx] = await worker(list[idx], idx);
+        }
+      };
+      const poolSize = Math.min(cap, list.length);
+      const workers = [];
+      for (let i = 0; i < poolSize; i++) workers.push(runWorker());
+      await Promise.all(workers);
+      return results;
+    }
+    function revokeUrlSafe(url) {
+      if (!url) return;
+      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        try {
+          URL.revokeObjectURL(url);
+        } catch (e) {
+        }
+      }
+    }
+    function resolveItemTag(item) {
+      if (!item) return "";
+      if (item.tag === "__new__") return String(item.newTag || "").trim().toLowerCase();
+      return String(item.tag || "").trim();
+    }
+    function useBatchUpload({ apiPost: apiPost2, applyRoot, load, q, tagFilter, setNotice, onAllUploaded }) {
+      const [items, setItems] = react_default.useState([]);
+      const [recognizing, setRecognizing] = react_default.useState(false);
+      const [recognizeProgress, setRecognizeProgress] = react_default.useState({ done: 0, total: 0 });
+      const [uploading, setUploading] = react_default.useState(false);
+      const [uploadProgress, setUploadProgress] = react_default.useState({ done: 0, total: 0 });
+      const itemsRef = react_default.useRef(items);
+      itemsRef.current = items;
+      const urlsRef = react_default.useRef(null);
+      if (!urlsRef.current) urlsRef.current = /* @__PURE__ */ new Map();
+      const dataCacheRef = react_default.useRef(null);
+      if (!dataCacheRef.current) dataCacheRef.current = /* @__PURE__ */ new Map();
+      const seqRef = react_default.useRef(0);
+      const genRef = react_default.useRef(0);
+      const mountedRef = react_default.useRef(true);
+      const latestRef = react_default.useRef({});
+      latestRef.current = { apiPost: apiPost2, applyRoot, load, q, tagFilter, setNotice, onAllUploaded };
+      const revokeAllUrls = () => {
+        for (const url of urlsRef.current.values()) revokeUrlSafe(url);
+        urlsRef.current.clear();
+        dataCacheRef.current.clear();
+      };
+      react_default.useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+          mountedRef.current = false;
+          genRef.current++;
+          revokeAllUrls();
+        };
+      }, []);
+      const patchItem = (id, updater) => {
+        setItems((prev) => {
+          const next = prev.map((it) => {
+            if (it.id !== id) return it;
+            const patch = typeof updater === "function" ? updater(it) : updater;
+            return { ...it, ...patch };
+          });
+          itemsRef.current = next;
+          return next;
+        });
+      };
+      const clearBatch = () => {
+        genRef.current++;
+        revokeAllUrls();
+        itemsRef.current = [];
+        setItems([]);
+        setRecognizing(false);
+        setRecognizeProgress({ done: 0, total: 0 });
+        setUploading(false);
+        setUploadProgress({ done: 0, total: 0 });
+      };
+      const addFiles = (fileList, { replace = false } = {}) => {
+        const raw = Array.from(fileList || []).filter(Boolean);
+        const valid = [];
+        let rejected = 0;
+        for (const f of raw) {
+          if (f && typeof f.name === "string" && VALID_IMAGE_RE.test(f.name)) valid.push(f);
+          else rejected++;
+        }
+        if (valid.length === 0) {
+          if (rejected > 0) latestRef.current.setNotice("仅支持 jpg/png/gif/webp");
+          return { accepted: 0, rejected };
+        }
+        if (replace) {
+          genRef.current++;
+          revokeAllUrls();
+        }
+        const created = valid.map((file) => {
+          const id = "batch-" + ++seqRef.current;
+          let previewUrl = "";
+          if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+            try {
+              previewUrl = URL.createObjectURL(file);
+            } catch (e) {
+              previewUrl = "";
+            }
+          }
+          if (previewUrl) urlsRef.current.set(id, previewUrl);
+          return {
+            id,
+            file,
+            fileName: file.name,
+            previewUrl,
+            status: "pending",
+            tag: "",
+            newTag: "",
+            caption: "",
+            keywords: "",
+            error: "",
+            lastOp: ""
+          };
+        });
+        setItems((prev) => {
+          const next = replace ? created : prev.concat(created);
+          itemsRef.current = next;
+          return next;
+        });
+        if (rejected > 0) {
+          latestRef.current.setNotice("已跳过 " + rejected + " 个不支持的文件（仅支持 jpg/png/gif/webp）");
+        }
+        return { accepted: created.length, rejected };
+      };
+      const removeItem = (id) => {
+        const url = urlsRef.current.get(id);
+        if (url) {
+          revokeUrlSafe(url);
+          urlsRef.current.delete(id);
+        }
+        dataCacheRef.current.delete(id);
+        setItems((prev) => {
+          const next = prev.filter((it) => it.id !== id);
+          itemsRef.current = next;
+          return next;
+        });
+      };
+      const updateItem = (id, patch) => {
+        patchItem(id, (cur) => {
+          const merged = { ...cur, ...patch };
+          const nextStatus = (cur.status === "pending" || cur.status === "error") && resolveItemTag(merged) && VALID_TAG_RE.test(resolveItemTag(merged)) ? "ready" : cur.status;
+          return { ...patch, status: patch.status || nextStatus, error: patch.error !== void 0 ? patch.error : nextStatus === "ready" ? "" : cur.error };
+        });
+      };
+      const applyTagToAll = (tagValue) => {
+        const t = String(tagValue || "").trim();
+        if (!t || t === "__new__") return;
+        setItems((prev) => {
+          const next = prev.map((it) => {
+            if (it.status === "uploaded" || it.status === "uploading" || it.status === "recognizing") return it;
+            return {
+              ...it,
+              tag: t,
+              newTag: "",
+              status: it.status === "pending" || it.status === "error" ? "ready" : it.status,
+              error: it.status === "error" ? "" : it.error
+            };
+          });
+          itemsRef.current = next;
+          return next;
+        });
+      };
+      const ensureBase64 = (item) => {
+        const cached = dataCacheRef.current.get(item.id);
+        if (cached) return cached;
+        const promise = readFileAsBase64(item.file);
+        dataCacheRef.current.set(item.id, promise);
+        promise.catch(() => {
+          if (dataCacheRef.current.get(item.id) === promise) dataCacheRef.current.delete(item.id);
+        });
+        return promise;
+      };
+      const recognizeSingle = async (itemId, gen) => {
+        const current = itemsRef.current.find((it) => it.id === itemId);
+        if (!current || !mountedRef.current || gen !== genRef.current) return false;
+        patchItem(itemId, { status: "recognizing", error: "", lastOp: "recognize" });
+        try {
+          const b64 = await ensureBase64(current);
+          if (!mountedRef.current || gen !== genRef.current) return false;
+          const res = await latestRef.current.apiPost({
+            op: "recognize",
+            fileName: current.fileName,
+            dataBase64: b64
+          });
+          if (!mountedRef.current || gen !== genRef.current) return false;
+          if (res && res.ok) {
+            patchItem(itemId, (cur) => ({
+              tag: res.tag || cur.tag,
+              caption: res.caption || cur.caption,
+              keywords: res.keywords || cur.keywords,
+              status: "ready",
+              error: "",
+              lastOp: "recognize"
+            }));
+            return true;
+          }
+          patchItem(itemId, { status: "error", error: res && res.error || "AI 识别失败", lastOp: "recognize" });
+          return false;
+        } catch (err) {
+          if (!mountedRef.current || gen !== genRef.current) return false;
+          patchItem(itemId, {
+            status: "error",
+            error: err && err.message ? err.message : String(err),
+            lastOp: "recognize"
+          });
+          return false;
+        }
+      };
+      const recognizeAll = async () => {
+        if (recognizing || uploading) return;
+        const targets = itemsRef.current.filter((it) => it.status === "pending" || it.status === "error");
+        if (targets.length === 0) return;
+        const gen = genRef.current;
+        setRecognizing(true);
+        setRecognizeProgress({ done: 0, total: targets.length });
+        let done = 0;
+        let okCount = 0;
+        try {
+          await runWithConcurrency(targets, BATCH_RECOGNIZE_CONCURRENCY, async (item) => {
+            if (!mountedRef.current || gen !== genRef.current) return;
+            const ok = await recognizeSingle(item.id, gen);
+            if (ok) okCount++;
+            done++;
+            if (mountedRef.current && gen === genRef.current) {
+              setRecognizeProgress({ done, total: targets.length });
+            }
+          });
+          if (mountedRef.current && gen === genRef.current) {
+            const failed = targets.length - okCount;
+            latestRef.current.setNotice("批量 AI 识别完成: 成功 " + okCount + " 张" + (failed > 0 ? "，失败 " + failed + " 张" : ""));
+          }
+        } finally {
+          if (mountedRef.current && gen === genRef.current) setRecognizing(false);
+        }
+      };
+      const uploadSingle = async (itemId, gen) => {
+        const current = itemsRef.current.find((it) => it.id === itemId);
+        if (!current || !mountedRef.current || gen !== genRef.current) return { ok: false, res: null };
+        const tag = resolveItemTag(current);
+        if (!tag) {
+          patchItem(itemId, { status: "error", error: "先选择或填写分类", lastOp: "upload" });
+          return { ok: false, res: null };
+        }
+        if (!VALID_TAG_RE.test(tag)) {
+          patchItem(itemId, { status: "error", error: "分类只能是小写字母/数字/-/_", lastOp: "upload" });
+          return { ok: false, res: null };
+        }
+        patchItem(itemId, { status: "uploading", error: "", lastOp: "upload" });
+        try {
+          const b64 = await ensureBase64(current);
+          if (!mountedRef.current || gen !== genRef.current) return { ok: false, res: null };
+          const res = await latestRef.current.apiPost({
+            op: "upload",
+            tag,
+            caption: String(current.caption || "").trim(),
+            keywords: String(current.keywords || "").trim(),
+            fileName: current.fileName,
+            dataBase64: b64
+          });
+          if (!mountedRef.current || gen !== genRef.current) return { ok: false, res: null };
+          if (res && res.ok) {
+            patchItem(itemId, { status: "uploaded", error: "", lastOp: "upload" });
+            return { ok: true, res };
+          }
+          patchItem(itemId, { status: "error", error: res && res.error || "上传失败", lastOp: "upload" });
+          return { ok: false, res };
+        } catch (err) {
+          if (!mountedRef.current || gen !== genRef.current) return { ok: false, res: null };
+          patchItem(itemId, {
+            status: "error",
+            error: err && err.message ? err.message : String(err),
+            lastOp: "upload"
+          });
+          return { ok: false, res: null };
+        }
+      };
+      const uploadAll = async () => {
+        if (uploading || recognizing) return;
+        const targets = itemsRef.current.filter((it) => it.status !== "uploaded");
+        if (targets.length === 0) return;
+        const gen = genRef.current;
+        setUploading(true);
+        setUploadProgress({ done: 0, total: targets.length });
+        let done = 0;
+        let okCount = 0;
+        let failCount = 0;
+        let lastPacksRes = null;
+        try {
+          for (const item of targets) {
+            if (!mountedRef.current || gen !== genRef.current) break;
+            const out = await uploadSingle(item.id, gen);
+            if (out.ok) {
+              okCount++;
+              if (out.res && Array.isArray(out.res.packs)) lastPacksRes = out.res;
+            } else {
+              failCount++;
+            }
+            done++;
+            if (mountedRef.current && gen === genRef.current) {
+              setUploadProgress({ done, total: targets.length });
+            }
+          }
+          if (!mountedRef.current || gen !== genRef.current) return;
+          if (okCount > 0) {
+            if (lastPacksRes && typeof latestRef.current.applyRoot === "function") {
+              latestRef.current.applyRoot(lastPacksRes);
+            }
+            if (typeof latestRef.current.load === "function") {
+              await latestRef.current.load(latestRef.current.q, latestRef.current.tagFilter);
+            }
+          }
+          latestRef.current.setNotice(
+            "批量上传完成: 成功 " + okCount + " 张" + (failCount > 0 ? "，失败 " + failCount + " 张" : "")
+          );
+          if (failCount === 0 && okCount > 0 && typeof latestRef.current.onAllUploaded === "function") {
+            latestRef.current.onAllUploaded();
+          }
+        } finally {
+          if (mountedRef.current && gen === genRef.current) setUploading(false);
+        }
+      };
+      const retryItem = async (id) => {
+        if (recognizing || uploading) return;
+        const item = itemsRef.current.find((it) => it.id === id);
+        if (!item || item.status === "uploaded") return;
+        const gen = genRef.current;
+        if (item.lastOp === "upload" && resolveItemTag(item)) {
+          const out = await uploadSingle(id, gen);
+          if (out.ok && mountedRef.current && gen === genRef.current) {
+            if (out.res && Array.isArray(out.res.packs) && typeof latestRef.current.applyRoot === "function") {
+              latestRef.current.applyRoot(out.res);
+            }
+            if (typeof latestRef.current.load === "function") {
+              await latestRef.current.load(latestRef.current.q, latestRef.current.tagFilter);
+            }
+          }
+        } else {
+          await recognizeSingle(id, gen);
+        }
+      };
+      const pendingUploadCount = items.filter((it) => it.status !== "uploaded").length;
+      const pendingRecognizeCount = items.filter((it) => it.status === "pending" || it.status === "error").length;
+      return {
+        items,
+        isBatch: items.length > 0,
+        recognizing,
+        recognizeProgress,
+        uploading,
+        uploadProgress,
+        pendingUploadCount,
+        pendingRecognizeCount,
+        addFiles,
+        removeItem,
+        updateItem,
+        applyTagToAll,
+        recognizeAll,
+        uploadAll,
+        retryItem,
+        clearBatch
       };
     }
 
@@ -2577,6 +3803,33 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const recognizeSavedRef = react_default.useRef({ provider: "", model: "" });
       const [recognizeProviders, setRecognizeProviders] = react_default.useState([]);
       const [recognizeDefault, setRecognizeDefault] = react_default.useState(null);
+      const [localeSetting, setLocaleSetting] = react_default.useState("auto");
+      const locale = resolveLocale(localeSetting);
+      const [embeddingEnabled, setEmbeddingEnabled] = react_default.useState(false);
+      const [embeddingBaseUrl, setEmbeddingBaseUrl] = react_default.useState("");
+      const [embeddingModel, setEmbeddingModel] = react_default.useState("");
+      const [embeddingHasApiKey, setEmbeddingHasApiKey] = react_default.useState(false);
+      const [embeddingApiKeyDraft, setEmbeddingApiKeyDraft] = react_default.useState("");
+      const [embeddingClearKey, setEmbeddingClearKey] = react_default.useState(false);
+      const [embeddingSaving, setEmbeddingSaving] = react_default.useState(false);
+      const [embeddingTesting, setEmbeddingTesting] = react_default.useState(false);
+      const [embeddingTestResult, setEmbeddingTestResult] = react_default.useState(null);
+      const [embeddingJob, setEmbeddingJob] = react_default.useState(null);
+      const embeddingSavedRef = react_default.useRef({ enabled: false, baseUrl: "", model: "", hasApiKey: false });
+      const embeddingDraftTouchedRef = react_default.useRef(false);
+      const embeddingJobRef = react_default.useRef(null);
+      embeddingJobRef.current = embeddingJob;
+      const embeddingPollInFlightRef = react_default.useRef(false);
+      const [diagnosticsBusy, setDiagnosticsBusy] = react_default.useState(false);
+      const [diagnosticsOpen, setDiagnosticsOpen] = react_default.useState(false);
+      const [diagnosticsText, setDiagnosticsText] = react_default.useState("");
+      const mountedRef = react_default.useRef(true);
+      react_default.useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+          mountedRef.current = false;
+        };
+      }, []);
       const applySettingsFromRoot = (res) => {
         setPromptOn(res.promptEnabled !== false);
         setSendMode(res.sendMode === "text" || res.sendMode === "image" ? res.sendMode : "auto");
@@ -2603,6 +3856,26 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         if (!dirDraftTouched.current) {
           setDirDraft(String(res.remoteDirUrlSetting || ""));
           setDirMode(dirModeOf(res.remoteDirUrlSetting));
+        }
+        if (typeof res.locale === "string" && res.locale) {
+          const nextLoc = normalizeLocaleSetting(res.locale);
+          setLocaleSetting(nextLoc);
+          setMemeLocale(nextLoc);
+        }
+        if ("embeddingEnabled" in res || "embeddingBaseUrl" in res || "embeddingModel" in res || "embeddingHasApiKey" in res) {
+          const saved = {
+            enabled: res.embeddingEnabled === true,
+            baseUrl: String(res.embeddingBaseUrl || ""),
+            model: String(res.embeddingModel || ""),
+            hasApiKey: res.embeddingHasApiKey === true
+          };
+          embeddingSavedRef.current = saved;
+          setEmbeddingHasApiKey(saved.hasApiKey);
+          if (!embeddingDraftTouchedRef.current) {
+            setEmbeddingEnabled(saved.enabled);
+            setEmbeddingBaseUrl(saved.baseUrl);
+            setEmbeddingModel(saved.model);
+          }
         }
       };
       const runSettingAction = useSettingAction({ apiPost: apiPost2, applyRoot, setRootNotice });
@@ -2644,6 +3917,33 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       react_default.useEffect(() => {
         loadRemoteDir();
       }, []);
+      const hasRunningEmbeddingJob = !!(embeddingJob && embeddingJob.state === "running" && embeddingJob.id);
+      react_default.useEffect(() => {
+        if (!hasRunningEmbeddingJob) return;
+        const poll = async () => {
+          const job = embeddingJobRef.current;
+          if (!mountedRef.current || !job || !job.id || job.state !== "running") return;
+          if (embeddingPollInFlightRef.current) return;
+          embeddingPollInFlightRef.current = true;
+          try {
+            const res = await apiPost2({ op: "embeddingJobStatus", jobId: job.id });
+            if (!mountedRef.current) return;
+            if (!res || !res.ok) {
+              setEmbeddingJob((cur) => cur ? { ...cur, state: "error", message: res && res.error || "同步状态查询失败" } : null);
+              return;
+            }
+            setEmbeddingJob(res);
+            if (res.state !== "running") {
+              setRootNotice(res.message || (res.state === "error" ? "向量同步失败" : "向量同步完成"));
+            }
+          } catch (e) {
+          } finally {
+            embeddingPollInFlightRef.current = false;
+          }
+        };
+        const timer = setInterval(poll, 800);
+        return () => clearInterval(timer);
+      }, [hasRunningEmbeddingJob]);
       const saveRemoteDirUrl = async (value) => {
         const next = String(value == null ? "" : value).trim();
         try {
@@ -2798,6 +4098,206 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           errorPrefix: "操作失败: "
         });
       };
+      const onPickLocale = (nextVal) => {
+        const next = normalizeLocaleSetting(nextVal);
+        const prev = localeSetting;
+        return runSettingAction({
+          payload: { op: "setLocale", locale: next },
+          optimistic: () => {
+            setLocaleSetting(next);
+            setMemeLocale(next);
+          },
+          rollback: () => {
+            setLocaleSetting(prev);
+            setMemeLocale(prev);
+          },
+          onSuccess: (res) => {
+            const applied = normalizeLocaleSetting(res && res.locale || next);
+            setLocaleSetting(applied);
+            setMemeLocale(applied);
+          },
+          requirePacksForApplyRoot: true,
+          fallbackMessage: next === "en" ? "Language updated" : "已更新界面语言"
+        });
+      };
+      const saveEmbeddingPayload = async ({ enabled, baseUrl, model, apiKey, clearApiKey }) => {
+        setEmbeddingSaving(true);
+        try {
+          const payload = {
+            op: "setEmbeddingConfig",
+            enabled: !!enabled,
+            baseUrl: String(baseUrl || "").trim(),
+            model: String(model || "").trim(),
+            apiKey: clearApiKey ? "" : String(apiKey || "")
+          };
+          if (clearApiKey) payload.clearApiKey = true;
+          const res = await apiPost2(payload);
+          if (!mountedRef.current) return false;
+          if (!res || !res.ok) {
+            setRootNotice("保存失败: " + (res && res.error || ""));
+            return false;
+          }
+          const nextHasKey = typeof res.embeddingHasApiKey === "boolean" ? res.embeddingHasApiKey : clearApiKey ? false : !!payload.apiKey || embeddingHasApiKey;
+          embeddingDraftTouchedRef.current = false;
+          embeddingSavedRef.current = {
+            enabled: typeof res.embeddingEnabled === "boolean" ? res.embeddingEnabled : !!enabled,
+            baseUrl: typeof res.embeddingBaseUrl === "string" ? res.embeddingBaseUrl : payload.baseUrl,
+            model: typeof res.embeddingModel === "string" ? res.embeddingModel : payload.model,
+            hasApiKey: nextHasKey
+          };
+          setEmbeddingEnabled(embeddingSavedRef.current.enabled);
+          setEmbeddingBaseUrl(embeddingSavedRef.current.baseUrl);
+          setEmbeddingModel(embeddingSavedRef.current.model);
+          setEmbeddingHasApiKey(nextHasKey);
+          setEmbeddingApiKeyDraft("");
+          setEmbeddingClearKey(false);
+          if (Array.isArray(res.packs)) applyRoot(res);
+          setRootNotice(res.message || (embeddingSavedRef.current.enabled ? "已保存语义检索配置" : "已关闭语义检索"));
+          return true;
+        } catch (e) {
+          if (mountedRef.current) setRootNotice("保存失败: " + (e && e.message ? e.message : String(e)));
+          return false;
+        } finally {
+          if (mountedRef.current) setEmbeddingSaving(false);
+        }
+      };
+      const onToggleEmbedding = async (next) => {
+        const prev = embeddingEnabled;
+        setEmbeddingEnabled(next);
+        setEmbeddingTestResult(null);
+        if (!next) {
+          if (!embeddingSavedRef.current.enabled) {
+            embeddingDraftTouchedRef.current = false;
+            return true;
+          }
+          const ok = await saveEmbeddingPayload({
+            enabled: false,
+            baseUrl: embeddingBaseUrl,
+            model: embeddingModel,
+            apiKey: "",
+            clearApiKey: false
+          });
+          if (!ok && mountedRef.current) setEmbeddingEnabled(prev);
+          return ok;
+        }
+        embeddingDraftTouchedRef.current = true;
+        if (embeddingBaseUrl.trim() && embeddingModel.trim()) {
+          const ok = await saveEmbeddingPayload({
+            enabled: true,
+            baseUrl: embeddingBaseUrl,
+            model: embeddingModel,
+            apiKey: embeddingApiKeyDraft,
+            clearApiKey: embeddingClearKey
+          });
+          if (!ok && mountedRef.current) setEmbeddingEnabled(prev);
+          return ok;
+        }
+        return true;
+      };
+      const onSaveEmbedding = () => saveEmbeddingPayload({
+        enabled: embeddingEnabled,
+        baseUrl: embeddingBaseUrl,
+        model: embeddingModel,
+        apiKey: embeddingApiKeyDraft,
+        clearApiKey: embeddingClearKey
+      });
+      const onTestEmbedding = async () => {
+        if (embeddingTesting) return;
+        setEmbeddingTesting(true);
+        setEmbeddingTestResult(null);
+        try {
+          const payload = { op: "testEmbedding" };
+          if (embeddingBaseUrl.trim()) payload.baseUrl = embeddingBaseUrl.trim();
+          if (embeddingModel.trim()) payload.model = embeddingModel.trim();
+          if (embeddingApiKeyDraft) payload.apiKey = embeddingApiKeyDraft;
+          const res = await apiPost2(payload);
+          if (!mountedRef.current) return;
+          if (res && res.ok) {
+            const parts = [];
+            if (res.model) parts.push(res.model);
+            if (res.dim) parts.push(res.dim + "d");
+            if (res.latencyMs !== void 0 && res.latencyMs !== null) parts.push(res.latencyMs + "ms");
+            setEmbeddingTestResult({
+              ok: true,
+              text: res.message || (locale === "en" ? "Connected" : "连通成功") + (parts.length ? " · " + parts.join(" · ") : "")
+            });
+          } else {
+            setEmbeddingTestResult({
+              ok: false,
+              text: res && (res.error || res.message) || (locale === "en" ? "Connection test failed" : "连通测试失败")
+            });
+          }
+        } catch (e) {
+          if (mountedRef.current) {
+            setEmbeddingTestResult({ ok: false, text: e && e.message ? e.message : String(e) });
+          }
+        } finally {
+          if (mountedRef.current) setEmbeddingTesting(false);
+        }
+      };
+      const onSyncEmbeddings = async () => {
+        if (hasRunningEmbeddingJob) return;
+        try {
+          const res = await apiPost2({ op: "syncEmbeddings" });
+          if (!mountedRef.current) return;
+          if (!res || !res.ok) {
+            setRootNotice((locale === "en" ? "Vector sync failed: " : "向量同步失败: ") + (res && res.error || ""));
+            return;
+          }
+          setEmbeddingJob(res);
+          if (res.state !== "running") {
+            setRootNotice(res.message || (locale === "en" ? "Vector sync finished" : "向量同步完成"));
+          }
+        } catch (e) {
+          if (mountedRef.current) {
+            setRootNotice((locale === "en" ? "Vector sync failed: " : "向量同步失败: ") + (e && e.message ? e.message : String(e)));
+          }
+        }
+      };
+      const writeClipboard = async (text) => {
+        try {
+          const clip = typeof navigator !== "undefined" && navigator && navigator.clipboard || typeof window !== "undefined" && window && window.navigator && window.navigator.clipboard;
+          if (clip && typeof clip.writeText === "function") {
+            await clip.writeText(text);
+            return true;
+          }
+        } catch (e) {
+        }
+        return false;
+      };
+      const onCopyDiagnostics = async () => {
+        if (diagnosticsBusy) return;
+        setDiagnosticsBusy(true);
+        try {
+          const res = await apiPost2({ op: "getDiagnostics" });
+          if (!mountedRef.current) return;
+          if (!res || !res.ok) {
+            setRootNotice((locale === "en" ? "Diagnostics failed: " : "获取诊断报告失败: ") + (res && res.error || ""));
+            return;
+          }
+          const text = typeof res.text === "string" && res.text ? res.text : JSON.stringify(res.report || {}, null, 2);
+          setDiagnosticsText(text);
+          const copied = await writeClipboard(text);
+          if (!mountedRef.current) return;
+          if (copied) {
+            setRootNotice(locale === "en" ? "Diagnostics report copied to clipboard" : "已复制脱敏诊断报告到剪贴板");
+          } else {
+            setDiagnosticsOpen(true);
+            setRootNotice(locale === "en" ? "Clipboard unavailable; please copy the redacted report from the dialog" : "无法自动写入剪贴板，请在弹窗中手动复制脱敏诊断报告");
+          }
+        } catch (e) {
+          if (mountedRef.current) {
+            setRootNotice((locale === "en" ? "Diagnostics failed: " : "获取诊断报告失败: ") + (e && e.message ? e.message : String(e)));
+          }
+        } finally {
+          if (mountedRef.current) setDiagnosticsBusy(false);
+        }
+      };
+      const onCopyDiagnosticsText = async () => {
+        if (!diagnosticsText) return;
+        const copied = await writeClipboard(diagnosticsText);
+        setRootNotice(copied ? locale === "en" ? "Diagnostics report copied to clipboard" : "已复制脱敏诊断报告到剪贴板" : locale === "en" ? "Clipboard unavailable; please select and copy manually" : "剪贴板不可用，请手动全选复制");
+      };
       const onSaveCompanionPrompt = async () => {
         try {
           const res = await apiPost2({ op: "setCompanionPrompt", text: promptDraft });
@@ -2862,12 +4362,17 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       };
       return {
         applySettingsFromRoot,
+        locale,
+        localeSetting,
         remoteDir,
         remoteDirLoading,
         remoteDirCached,
         remoteDirError,
         loadRemoteDir,
         settingsTabProps: {
+          locale,
+          localeSetting,
+          onPickLocale,
           dirMode,
           dirDraft,
           setDirDraft,
@@ -2892,6 +4397,31 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           recognizeDefault,
           onPickRecognizeProvider,
           onSaveRecognizeModel,
+          embeddingEnabled,
+          embeddingBaseUrl,
+          setEmbeddingBaseUrl: (v) => {
+            embeddingDraftTouchedRef.current = true;
+            setEmbeddingBaseUrl(v);
+          },
+          embeddingModel,
+          setEmbeddingModel: (v) => {
+            embeddingDraftTouchedRef.current = true;
+            setEmbeddingModel(v);
+          },
+          embeddingHasApiKey,
+          embeddingApiKeyDraft,
+          setEmbeddingApiKeyDraft,
+          embeddingClearKey,
+          setEmbeddingClearKey,
+          embeddingSaving,
+          embeddingTesting,
+          embeddingTestResult,
+          embeddingJob,
+          hasRunningEmbeddingJob,
+          onToggleEmbedding,
+          onSaveEmbedding,
+          onTestEmbedding,
+          onSyncEmbeddings,
           sendGear,
           onPickSendGear,
           pickerSendOnClick,
@@ -2902,6 +4432,12 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           onPickLayoutMode,
           allowLan,
           onToggleAllowLan,
+          diagnosticsBusy,
+          diagnosticsOpen,
+          setDiagnosticsOpen,
+          diagnosticsText,
+          onCopyDiagnostics,
+          onCopyDiagnosticsText,
           promptOn,
           companionPrompt,
           defaultPrompt,
@@ -3364,6 +4900,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       uploading,
       remoteBusy,
       importFileRef,
+      locale = "zh",
       onOpenCreatePack,
       onImportPack,
       onExportPack,
@@ -3374,19 +4911,20 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onStartRemote
     }) {
       const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
       const updateBtn = (row) => h("button", {
         key: "update",
         onClick: row.sub ? () => row.sub.archiveUrl ? onStartArchive(row.sub) : onStartRemote(row.sub.url, row.sub.id) : () => row.entry.archiveUrl ? onStartArchive(row.entry) : onStartRemote(row.entry.manifestUrl, row.entry.id || ""),
         disabled: remoteBusy || !!row.job
-      }, row.downloaded ? "更新" : "安装");
+      }, row.downloaded ? t("library.update") : t("library.install"));
       return h(
         react_default.Fragment,
         null,
         h(
           "div",
           { className: "row", style: { width: "100%" } },
-          h("button", { className: "btn-primary", disabled: packSaving, onClick: onOpenCreatePack }, "新建图包库"),
-          h("button", { disabled: uploading, onClick: () => importFileRef.current && importFileRef.current.click() }, "导入图库")
+          h("button", { className: "btn-primary", disabled: packSaving, onClick: onOpenCreatePack }, t("library.createPack")),
+          h("button", { disabled: uploading, onClick: () => importFileRef.current && importFileRef.current.click() }, t("library.importPack"))
         ),
         h("input", {
           ref: importFileRef,
@@ -3395,21 +4933,258 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           style: { display: "none" },
           onChange: onImportPack
         }),
-        libraryCards.length === 0 ? h("div", { className: "empty" }, "还没有图库") : h("div", { className: "mk-grid" }, libraryCards.map((row) => h(PackCard, {
+        libraryCards.length === 0 ? h("div", { className: "empty" }, t("library.empty")) : h("div", { className: "mk-grid" }, libraryCards.map((row) => h(PackCard, {
           key: row.key,
           row,
           onOpen: () => onEditPack(row.packId),
           acts: [
-            row.downloaded ? h("button", { key: "export", onClick: () => onExportPack(row.packId, row.name) }, "导出") : null,
-            row.packId === packId && curPack && curPack.count > 0 ? h("button", { key: "submit", disabled: packSaving, onClick: onOpenSubmitPack }, "投稿") : null,
+            row.downloaded ? h("button", { key: "export", onClick: () => onExportPack(row.packId, row.name) }, t("library.export")) : null,
+            row.packId === packId && curPack && curPack.count > 0 ? h("button", { key: "submit", disabled: packSaving, onClick: onOpenSubmitPack }, t("library.submit")) : null,
             !row.downloaded || row.hasUpdate ? updateBtn(row) : null,
-            row.downloaded ? h("button", { key: "delete", className: "mk-danger", disabled: packSaving, onClick: () => onDeletePackPrompt(row) }, "删除") : null
+            row.downloaded ? h("button", { key: "delete", className: "mk-danger", disabled: packSaving, onClick: () => onDeletePackPrompt(row) }, t("library.delete")) : null
           ].filter(Boolean)
         })))
       );
     }
 
+    // src/client/panel/components/PackHealthModal.js
+    var HEALTH_CATEGORIES = [
+      { key: "exactDuplicates", statKey: "exactDuplicates", listKey: "exactDuplicates", labelKey: "health.card.exactDuplicates" },
+      { key: "captionDuplicates", statKey: "captionDuplicates", listKey: "captionDuplicates", labelKey: "health.card.captionDuplicates" },
+      { key: "weakCaptions", statKey: "weakCaptions", listKey: "weakCaptions", labelKey: "health.card.weakCaptions" },
+      { key: "boilerplateGroups", statKey: "boilerplateCount", listKey: "boilerplateGroups", labelKey: "health.card.boilerplateCount" },
+      { key: "deadRows", statKey: "deadRows", listKey: "deadRows", labelKey: "health.card.deadRows" },
+      { key: "unindexedFiles", statKey: "unindexedFiles", listKey: "unindexedFiles", labelKey: "health.card.unindexedFiles" }
+    ];
+    function statCountOf(report, cat) {
+      if (!report) return 0;
+      if (report.stats && typeof report.stats[cat.statKey] === "number") return report.stats[cat.statKey];
+      const list = report[cat.listKey];
+      return Array.isArray(list) ? list.length : 0;
+    }
+    function renderEntryText(catKey, item, locale) {
+      if (typeof item === "string") return { primary: item, secondary: "" };
+      if (!item || typeof item !== "object") return { primary: String(item || ""), secondary: "" };
+      if (catKey === "exactDuplicates") {
+        const files = item.paths || item.files || item.items || [];
+        const labelList = Array.isArray(files) ? files.map((f) => typeof f === "string" ? f : f && (f.path || f.file_name) || "").filter(Boolean) : [];
+        const hash = String(item.sha256 || item.hash || "").slice(0, 10);
+        return {
+          primary: labelList.join("  =  ") || (item.path || ""),
+          secondary: hash ? "SHA-256: " + hash + "… (" + labelList.length + ")" : ""
+        };
+      }
+      if (catKey === "captionDuplicates") {
+        const files = item.paths || item.files || item.items || [];
+        const labelList = Array.isArray(files) ? files.map((f) => typeof f === "string" ? f : f && (f.path || f.file_name) || "").filter(Boolean) : [];
+        return {
+          primary: "「" + (item.caption || "") + "」 (" + (item.count || labelList.length) + ")",
+          secondary: labelList.join(" · ")
+        };
+      }
+      if (catKey === "weakCaptions") {
+        const tag = item.tag ? "[" + tagDisplay(item.tag, locale) + "] " : "";
+        const cap = item.caption ? item.caption : locale === "en" ? "(empty caption)" : "（空描述）";
+        const reasonMap = locale === "en" ? { empty_caption: "empty caption", short_caption: "short caption", missing_keywords: "missing keywords" } : { empty_caption: "空描述", short_caption: "描述过短", missing_keywords: "缺少关键词" };
+        const reasonText = Array.isArray(item.reasons) && item.reasons.length ? " · " + item.reasons.map((r) => reasonMap[r] || r).join(" / ") : item.reason ? " · " + item.reason : "";
+        return {
+          primary: tag + (item.path || item.file_name || ""),
+          secondary: cap + reasonText
+        };
+      }
+      if (catKey === "boilerplateGroups") {
+        const tag = item.tag ? "[" + tagDisplay(item.tag, locale) + "] " : "";
+        const tokens = Array.isArray(item.words) ? item.words : Array.isArray(item.tokens) ? item.tokens : Array.isArray(item.keywords) ? item.keywords : Array.isArray(item.dropped) ? item.dropped : item.keyword ? [item.keyword] : [];
+        const affected = Number(item.affectedRows ?? item.count ?? 0);
+        return {
+          primary: tag + tokens.join(" / "),
+          secondary: affected > 0 ? locale === "en" ? affected + " rows affected" : "涉及 " + affected + " 条记录" : ""
+        };
+      }
+      if (catKey === "deadRows") {
+        const tag = item.tag ? "[" + tagDisplay(item.tag, locale) + "] " : "";
+        return {
+          primary: tag + (item.path || ""),
+          secondary: item.caption || ""
+        };
+      }
+      return {
+        primary: item.path || item.file_name || JSON.stringify(item),
+        secondary: item.tag ? tagDisplay(item.tag, locale) : ""
+      };
+    }
+    function PackHealthModal({
+      open,
+      packId,
+      packName,
+      apiPost: apiPost2,
+      applyRoot,
+      onFixed,
+      onClose,
+      locale = "zh"
+    }) {
+      const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
+      const [loading, setLoading] = react_default.useState(false);
+      const [fixing, setFixing] = react_default.useState(false);
+      const [error, setError] = react_default.useState("");
+      const [notice, setNotice] = react_default.useState("");
+      const [report, setReport] = react_default.useState(null);
+      const [activeTab, setActiveTab] = react_default.useState("exactDuplicates");
+      const [includeUnindexed, setIncludeUnindexed] = react_default.useState(false);
+      const mountedRef = react_default.useRef(true);
+      const reqSeqRef = react_default.useRef(0);
+      react_default.useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+          mountedRef.current = false;
+        };
+      }, []);
+      const runInspect = async ({ keepNotice = false } = {}) => {
+        const seq = ++reqSeqRef.current;
+        setLoading(true);
+        setError("");
+        if (!keepNotice) setNotice("");
+        try {
+          const res = await apiPost2({ op: "inspectPackHealth", packId: packId || "" });
+          if (!mountedRef.current || seq !== reqSeqRef.current) return;
+          if (!res || !res.ok) {
+            setReport(null);
+            setError(res && res.error || (locale === "en" ? "Pack health audit failed" : "图库体检失败"));
+            return;
+          }
+          setReport(res);
+          const firstHit = HEALTH_CATEGORIES.find((cat) => statCountOf(res, cat) > 0);
+          if (firstHit) setActiveTab(firstHit.key);
+        } catch (err) {
+          if (!mountedRef.current || seq !== reqSeqRef.current) return;
+          setReport(null);
+          setError(err && err.message ? err.message : String(err));
+        } finally {
+          if (mountedRef.current && seq === reqSeqRef.current) setLoading(false);
+        }
+      };
+      react_default.useEffect(() => {
+        if (!open) return;
+        setIncludeUnindexed(false);
+        runInspect();
+      }, [open, packId]);
+      if (!open) return null;
+      const boilerplateCount = report ? statCountOf(report, HEALTH_CATEGORIES[3]) : 0;
+      const deadCount = report ? statCountOf(report, HEALTH_CATEGORIES[4]) : 0;
+      const unindexedCount = report ? statCountOf(report, HEALTH_CATEGORIES[5]) : 0;
+      const canFix = !!report && (boilerplateCount > 0 || deadCount > 0 || includeUnindexed && unindexedCount > 0);
+      const runFix = async () => {
+        if (fixing || loading || !canFix) return;
+        setFixing(true);
+        setError("");
+        try {
+          const res = await apiPost2({
+            op: "fixPackHealth",
+            packId: packId || "",
+            pruneBoilerplate: true,
+            removeDeadRows: true,
+            indexNewFiles: includeUnindexed
+          });
+          if (!mountedRef.current) return;
+          if (!res || !res.ok) {
+            setError(res && res.error || (locale === "en" ? "Auto-fix failed" : "一键清理失败"));
+            return;
+          }
+          if (Array.isArray(res.packs) && typeof applyRoot === "function") applyRoot(res);
+          if (typeof onFixed === "function") await onFixed(res);
+          const msg = res.message || t("health.fixDone", {
+            pruned: Number(res.prunedKeywords) || 0,
+            dead: Number(res.removedDead) || 0,
+            indexed: Number(res.indexedNew) || 0
+          });
+          setNotice(msg);
+          await runInspect({ keepNotice: true });
+        } catch (err) {
+          if (!mountedRef.current) return;
+          setError(err && err.message ? err.message : String(err));
+        } finally {
+          if (mountedRef.current) setFixing(false);
+        }
+      };
+      const activeCategory = HEALTH_CATEGORIES.find((c) => c.key === activeTab) || HEALTH_CATEGORIES[0];
+      const activeItems = report && Array.isArray(report[activeCategory.listKey]) ? report[activeCategory.listKey] : [];
+      const modalTitle = t("health.title") + (packName ? " · " + packName : "");
+      return h(Modal, {
+        title: modalTitle,
+        showCloseButton: true,
+        closeDisabled: fixing,
+        style: { width: 580, maxHeight: "84vh", overflow: "auto" },
+        onClose,
+        children: [
+          report ? h("div", { key: "meta", className: "hint" }, t("health.summaryTotal", { total: Number(report.total) || 0 })) : null,
+          notice ? h("div", { key: "notice", className: "notice", role: "status" }, notice) : null,
+          error ? h("div", { key: "err", className: "notice mm-health-err", role: "alert" }, error) : null,
+          loading && !report ? h("div", { key: "loading", className: "empty" }, t("health.loading")) : null,
+          report ? h(
+            "div",
+            { key: "cards", className: "mm-health-cards" },
+            HEALTH_CATEGORIES.map((cat) => {
+              const count = statCountOf(report, cat);
+              const selected = activeTab === cat.key;
+              return h(
+                "button",
+                {
+                  key: cat.key,
+                  type: "button",
+                  className: "mm-health-card" + (selected ? " on" : "") + (count > 0 ? " has-issue" : ""),
+                  "data-health-card": cat.key,
+                  "aria-pressed": selected ? "true" : "false",
+                  onClick: () => setActiveTab(cat.key)
+                },
+                h("span", { className: "mm-health-num" }, String(count)),
+                h("span", { className: "mm-health-lbl" }, t(cat.labelKey))
+              );
+            })
+          ) : null,
+          report ? h("div", { key: "safe", className: "mm-health-safe" }, t("health.safeReminder")) : null,
+          report ? h(
+            "div",
+            { key: "list", className: "mm-health-list", "data-health-list": activeCategory.key },
+            activeItems.length === 0 ? h("div", { className: "mm-health-empty" }, t("health.allClean")) : activeItems.slice(0, 80).map((item, idx) => {
+              const { primary, secondary } = renderEntryText(activeCategory.key, item, locale);
+              return h(
+                "div",
+                { key: activeCategory.key + "-" + idx, className: "mm-health-item" },
+                h("div", { className: "mm-health-item-main" }, primary),
+                secondary ? h("div", { className: "mm-health-item-sub" }, secondary) : null
+              );
+            })
+          ) : null,
+          report && unindexedCount > 0 ? h(
+            "label",
+            { key: "inc", className: "mm-health-check" },
+            h("input", {
+              type: "checkbox",
+              checked: includeUnindexed,
+              disabled: fixing,
+              onChange: (e) => setIncludeUnindexed(!!(e && e.target && e.target.checked))
+            }),
+            h("span", null, t("health.includeUnindexed", { n: unindexedCount }))
+          ) : null,
+          h(
+            "div",
+            { key: "acts", className: "modal-acts" },
+            h("button", { type: "button", disabled: loading || fixing, onClick: () => runInspect() }, t("health.recheck")),
+            h("button", {
+              type: "button",
+              className: "btn-primary",
+              disabled: loading || fixing || !canFix,
+              onClick: runFix
+            }, fixing ? t("health.fixing") : t("health.fixSafe")),
+            h("button", { type: "button", disabled: fixing, onClick: onClose }, t("health.close"))
+          )
+        ]
+      });
+    }
+
     // src/client/panel/tabs/PackDetailView.js
+    var VALID_IMAGE_RE2 = /\.(jpg|jpeg|png|gif|webp)$/i;
     function PackDetailView({
       packView,
       curPack,
@@ -3429,6 +5204,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       uploadOpen,
       setUploadOpen,
       onCloseUpload,
+      onClearSingleFile,
       upFile,
       upPreview,
       upTag,
@@ -3442,6 +5218,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       uploading,
       recognizing,
       fileRef,
+      batch,
+      apiPost: apiPost2,
+      applyRoot,
+      locale = "zh",
       onBack,
       onLoad,
       onScanPack,
@@ -3454,14 +5234,56 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onDeleteTag
     }) {
       const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
       const [dragOver, setDragOver] = react_default.useState(false);
+      const [healthOpen, setHealthOpen] = react_default.useState(false);
       react_default.useEffect(() => {
         if (!uploadOpen) setDragOver(false);
       }, [uploadOpen]);
+      const isBatchMode = !!(batch && batch.isBatch);
+      const allTagOptions = react_default.useMemo(() => [.../* @__PURE__ */ new Set([...tags || [], ...Object.keys(TAG_ZH)])], [tags]);
       const editMemeUrl = edit ? memes.find((m) => m.path === edit.path)?.url || "" : "";
       const shotBg = (url) => {
         const img = cssUrl(url);
         return img ? img + ", var(--mm-matte-check)" : "var(--mm-matte-check)";
+      };
+      const routeFiles = (files, rawEv) => {
+        const list = Array.from(files || []).filter(Boolean);
+        if (list.length === 0) return;
+        if (batch && isBatchMode) {
+          batch.addFiles(list);
+          return;
+        }
+        if (list.length === 1) {
+          if (rawEv && typeof onPickFile === "function") {
+            onPickFile(rawEv);
+          } else if (typeof onDropFile === "function") {
+            onDropFile(list[0]);
+          } else if (typeof onPickFile === "function") {
+            onPickFile({ target: { files: [list[0]], value: "" } });
+          }
+          return;
+        }
+        const valid = list.filter((f) => f && typeof f.name === "string" && VALID_IMAGE_RE2.test(f.name));
+        if (valid.length <= 1) {
+          const target = valid[0] || list[0];
+          if (typeof onDropFile === "function") onDropFile(target);
+          else if (typeof onPickFile === "function") onPickFile({ target: { files: [target], value: "" } });
+          return;
+        }
+        if (batch) {
+          if (typeof onClearSingleFile === "function") onClearSingleFile();
+          batch.addFiles(list, { replace: true });
+        }
+      };
+      const handleFileInputChange = (ev) => {
+        const files = ev && ev.target && ev.target.files ? Array.from(ev.target.files) : [];
+        if (files.length <= 1 && !isBatchMode) {
+          if (typeof onPickFile === "function") onPickFile(ev);
+          return;
+        }
+        if (ev && ev.target) ev.target.value = "";
+        routeFiles(files, null);
       };
       const handleDragOver = (e) => {
         if (e && typeof e.preventDefault === "function") e.preventDefault();
@@ -3477,22 +5299,22 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         if (e && typeof e.preventDefault === "function") e.preventDefault();
         if (e && typeof e.stopPropagation === "function") e.stopPropagation();
         setDragOver(false);
-        const file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (!file) return;
-        if (typeof onDropFile === "function") onDropFile(file);
-        else if (typeof onPickFile === "function") onPickFile({ target: { files: [file], value: "" } });
+        const files = e && e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+        if (!files.length) return;
+        routeFiles(files, null);
       };
+      const batchBusy = !!(batch && (batch.recognizing || batch.uploading));
       return h(
         react_default.Fragment,
         null,
         h(
           "div",
           { className: "row", style: { width: "100%" } },
-          h("button", { onClick: onBack }, "← 图库列表"),
+          h("button", { onClick: onBack }, t("detail.back")),
           h(
             "span",
             { style: { fontSize: 12, color: "var(--dsw-alias-label-secondary)" } },
-            (curPack ? curPack.name : packView) + " · " + total + " 张" + (curPack && curPack.size ? " · " + fmtBytes(curPack.size) : "")
+            (curPack ? curPack.name : packView) + " · " + t("detail.countUnit", { n: total }) + (curPack && curPack.size ? " · " + fmtBytes(curPack.size) : "")
           )
         ),
         memeRoot ? h("div", { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", wordBreak: "break-all" } }, memeRoot) : null,
@@ -3501,7 +5323,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           { className: "row" },
           h("input", {
             type: "text",
-            placeholder: "搜索描述/关键词",
+            placeholder: t("detail.searchPlaceholder"),
             value: q,
             onChange: (e) => setQ(e.target.value),
             onKeyDown: (e) => {
@@ -3509,7 +5331,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             },
             style: { width: 180 }
           }),
-          h("button", { className: "btn-primary", onClick: () => setUploadOpen(true) }, "上传表情包"),
+          h("button", { className: "btn-primary", onClick: () => setUploadOpen(true) }, t("detail.upload")),
           h("select", {
             value: tagFilter,
             onChange: (e) => {
@@ -3517,18 +5339,23 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               onLoad(q, e.target.value);
             }
           }, [
-            h("option", { key: "", value: "" }, "全部分类"),
-            tags.map((t) => h("option", { key: t, value: t }, tagLabel(t)))
+            h("option", { key: "", value: "" }, t("detail.allTags")),
+            tags.map((tg) => h("option", { key: tg, value: tg }, tagOptionLabel(tg, locale)))
           ]),
-          h("button", { onClick: () => onLoad(q, tagFilter), disabled: busy }, "搜索"),
+          h("button", { onClick: () => onLoad(q, tagFilter), disabled: busy }, t("detail.search")),
           h("button", {
             onClick: onScanPack,
             disabled: scanning,
-            title: "把图库目录里手动拷入、还没入索引的图片收进图库。动图 GIF 建议走这条路,原始动画保留"
-          }, scanning ? "扫描中…" : "扫描新增")
+            title: locale === "en" ? "Index image files manually copied into this pack folder (preserves animated GIFs)" : "把图库目录里手动拷入、还没入索引的图片收进图库。动图 GIF 建议走这条路,原始动画保留"
+          }, scanning ? t("detail.scanning") : t("detail.scan")),
+          h("button", {
+            type: "button",
+            onClick: () => setHealthOpen(true),
+            title: locale === "en" ? "Audit duplicates, weak captions, boilerplate keywords, dead rows and unindexed files" : "检查重复文件、弱描述、模板噪音词、失效记录与未入库文件"
+          }, t("detail.health"))
         ),
         notice ? h("div", { className: "notice" }, notice) : null,
-        memes.length === 0 && !busy ? h("div", { className: "empty" }, "没有匹配的表情包") : h("div", { className: "meme-grid" }, memes.map((m) => h(
+        memes.length === 0 && !busy ? h("div", { className: "empty" }, t("detail.empty")) : h("div", { className: "meme-grid" }, memes.map((m) => h(
           "div",
           { key: m.path, className: "meme-card" },
           h(
@@ -3543,19 +5370,19 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           h(
             "div",
             { className: "meta" },
-            h("div", { className: "tag" }, tagZh(m.tag)),
+            h("div", { className: "tag" }, tagDisplay(m.tag, locale)),
             h("div", { className: "cap" }, m.caption || m.file_name),
             m.size ? h("div", { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } }, fmtBytes(m.size)) : null,
             h(
               "div",
               { className: "acts" },
-              h("button", { onClick: () => setEdit({ path: m.path, tag: m.tag, caption: m.caption || "", keywords: m.keywords || "" }) }, "编辑"),
-              h("button", { className: "danger", onClick: () => onDelete(m) }, "删除")
+              h("button", { onClick: () => setEdit({ path: m.path, tag: m.tag, caption: m.caption || "", keywords: m.keywords || "" }) }, t("detail.edit")),
+              h("button", { className: "danger", onClick: () => onDelete(m) }, t("detail.delete"))
             )
           )
         ))),
         edit ? h(Modal, {
-          title: "编辑表情包",
+          title: t("detail.editTitle"),
           onClose: () => setEdit(null),
           children: [
             h("div", {
@@ -3566,44 +5393,182 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { key: "tag", className: "field" },
-              h("label", null, "分类"),
+              h("label", null, locale === "en" ? "Category" : "分类"),
               h(
                 "div",
                 { className: "row", style: { width: "100%" } },
                 h(
                   "select",
                   { value: edit.tag, onChange: (e) => setEdit({ ...edit, tag: e.target.value }), style: { flex: 1 } },
-                  (tags.includes(edit.tag) ? tags : [edit.tag, ...tags]).map((t) => h("option", { key: t, value: t }, tagLabel(t))),
-                  h("option", { value: "__new__" }, "+ 新建分类")
+                  (tags.includes(edit.tag) ? tags : [edit.tag, ...tags]).map((tg) => h("option", { key: tg, value: tg }, tagOptionLabel(tg, locale))),
+                  h("option", { value: "__new__" }, locale === "en" ? "+ New Category" : "+ 新建分类")
                 ),
-                h("button", { onClick: () => onDeleteTag(edit.tag), disabled: !edit.tag || edit.tag === "__new__", title: "删除该分类及其中所有表情包" }, "删除分类")
+                h("button", { onClick: () => onDeleteTag(edit.tag), disabled: !edit.tag || edit.tag === "__new__", title: locale === "en" ? "Delete category and all its memes" : "删除该分类及其中所有表情包" }, locale === "en" ? "Delete Category" : "删除分类")
               ),
-              edit.tag === "__new__" ? h("input", { type: "text", value: edit.newTag || "", placeholder: "新分类名,小写字母/数字/-/_", onChange: (e) => setEdit({ ...edit, newTag: e.target.value }), style: { width: "100%" } }) : null
+              edit.tag === "__new__" ? h("input", { type: "text", value: edit.newTag || "", placeholder: locale === "en" ? "New tag: lowercase letters / digits / - / _" : "新分类名,小写字母/数字/-/_", onChange: (e) => setEdit({ ...edit, newTag: e.target.value }), style: { width: "100%" } }) : null
             ),
             h(
               "div",
               { key: "cap", className: "field" },
-              h("label", null, "描述"),
-              h("textarea", { value: edit.caption, placeholder: "如:无语", rows: 2, onChange: (e) => setEdit({ ...edit, caption: e.target.value }) })
+              h("label", null, locale === "en" ? "Caption" : "描述"),
+              h("textarea", { value: edit.caption, placeholder: locale === "en" ? "e.g. speechless" : "如:无语", rows: 2, onChange: (e) => setEdit({ ...edit, caption: e.target.value }) })
             ),
             h(
               "div",
               { key: "kw", className: "field" },
-              h("label", null, "关键词(空格分隔)"),
-              h("input", { type: "text", value: edit.keywords, placeholder: "搜索用", onChange: (e) => setEdit({ ...edit, keywords: e.target.value }) })
+              h("label", null, locale === "en" ? "Keywords (space separated)" : "关键词(空格分隔)"),
+              h("input", { type: "text", value: edit.keywords, placeholder: locale === "en" ? "For search" : "搜索用", onChange: (e) => setEdit({ ...edit, keywords: e.target.value }) })
             ),
             h(
               "div",
               { key: "acts", className: "modal-acts" },
-              h("button", { onClick: () => setEdit(null) }, "取消"),
-              h("button", { className: "btn-primary", onClick: onSaveEdit }, "保存")
+              h("button", { onClick: () => setEdit(null) }, t("common.cancel")),
+              h("button", { className: "btn-primary", onClick: onSaveEdit }, t("common.save"))
             )
           ]
         }) : null,
         uploadOpen ? h(Modal, {
-          title: "上传表情包",
+          title: isBatchMode ? t("detail.uploadBatchTitle", { n: batch.items.length }) : t("detail.uploadTitle"),
+          closeDisabled: batchBusy || uploading,
+          style: isBatchMode ? { width: 560, maxHeight: "84vh", overflow: "auto" } : void 0,
           onClose: onCloseUpload,
-          children: [
+          children: isBatchMode ? [
+            h(
+              "div",
+              {
+                key: "batch-drop",
+                className: "mm-dropzone mm-dropzone-compact" + (dragOver ? " is-dragover" : ""),
+                role: "button",
+                tabIndex: 0,
+                "aria-label": t("batch.addMore"),
+                onDragEnter: handleDragOver,
+                onDragOver: handleDragOver,
+                onDragLeave: handleDragLeave,
+                onDrop: handleDrop,
+                onClick: () => {
+                  if (!batchBusy && fileRef.current) fileRef.current.click();
+                },
+                onKeyDown: (e) => {
+                  if (!e || e.key !== "Enter" && e.key !== " ") return;
+                  if (typeof e.preventDefault === "function") e.preventDefault();
+                  if (!batchBusy && fileRef.current) fileRef.current.click();
+                }
+              },
+              h(
+                "div",
+                { className: "row", style: { width: "100%", justifyContent: "space-between" } },
+                h("span", { className: "mm-dropzone-hint" }, dragOver ? t("batch.dropRelease") : t("batch.concurrencyNote")),
+                h(
+                  "div",
+                  { className: "row", onClick: (e) => {
+                    if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+                  } },
+                  h("button", { type: "button", disabled: batchBusy, onClick: () => fileRef.current && fileRef.current.click() }, t("batch.addMore")),
+                  h("button", { type: "button", disabled: batchBusy, onClick: () => batch.clearBatch() }, t("batch.clearQueue"))
+                )
+              )
+            ),
+            h(
+              "div",
+              { key: "batch-bar", className: "row mm-batch-toolbar", style: { width: "100%" } },
+              h(
+                "select",
+                {
+                  value: "",
+                  disabled: batchBusy,
+                  "aria-label": t("batch.defaultTag"),
+                  onChange: (e) => {
+                    if (e.target.value) batch.applyTagToAll(e.target.value);
+                  },
+                  style: { flex: 1 }
+                },
+                h("option", { value: "" }, t("batch.defaultTag")),
+                allTagOptions.map((tg) => h("option", { key: tg, value: tg }, tagOptionLabel(tg, locale)))
+              ),
+              h("button", {
+                type: "button",
+                disabled: batchBusy || batch.pendingRecognizeCount === 0,
+                onClick: () => batch.recognizeAll()
+              }, batch.recognizing ? t("batch.recognizingAll", { done: batch.recognizeProgress.done, total: batch.recognizeProgress.total }) : t("batch.recognizeAll"))
+            ),
+            h(
+              "div",
+              { key: "batch-list", className: "mm-batch-list" },
+              batch.items.map((item) => {
+                const locked = item.status === "uploaded" || item.status === "uploading" || item.status === "recognizing";
+                return h(
+                  "div",
+                  { key: item.id, className: "mm-batch-item is-" + item.status, "data-batch-item": item.fileName },
+                  h("div", {
+                    className: "mm-batch-thumb",
+                    style: item.previewUrl ? { backgroundImage: shotBg(item.previewUrl) } : void 0,
+                    title: item.fileName
+                  }),
+                  h(
+                    "div",
+                    { className: "mm-batch-fields" },
+                    h(
+                      "div",
+                      { className: "mm-batch-head" },
+                      h("span", { className: "mm-batch-name", title: item.fileName }, item.fileName),
+                      h("span", { className: "mm-batch-status is-" + item.status }, t("batch.status." + item.status)),
+                      item.status === "error" ? h("button", { type: "button", className: "mm-batch-mini", disabled: batchBusy, onClick: () => batch.retryItem(item.id) }, t("batch.retry")) : null,
+                      h("button", { type: "button", className: "mm-batch-mini", disabled: batchBusy, onClick: () => batch.removeItem(item.id) }, t("batch.remove"))
+                    ),
+                    item.error ? h("div", { className: "mm-batch-err" }, item.error) : null,
+                    h(
+                      "div",
+                      { className: "mm-batch-inputs" },
+                      h(
+                        "select",
+                        {
+                          value: item.tag,
+                          disabled: locked,
+                          "aria-label": item.fileName + " tag",
+                          onChange: (e) => batch.updateItem(item.id, { tag: e.target.value })
+                        },
+                        h("option", { value: "" }, t("batch.tagPlaceholder")),
+                        allTagOptions.map((tg) => h("option", { key: tg, value: tg }, tagOptionLabel(tg, locale))),
+                        h("option", { value: "__new__" }, locale === "en" ? "+ New" : "+ 新建分类")
+                      ),
+                      item.tag === "__new__" ? h("input", {
+                        type: "text",
+                        value: item.newTag || "",
+                        disabled: locked,
+                        placeholder: locale === "en" ? "new-tag" : "新分类名",
+                        onChange: (e) => batch.updateItem(item.id, { newTag: e.target.value })
+                      }) : null,
+                      h("input", {
+                        type: "text",
+                        value: item.caption,
+                        disabled: locked,
+                        placeholder: t("batch.captionPlaceholder"),
+                        onChange: (e) => batch.updateItem(item.id, { caption: e.target.value })
+                      }),
+                      h("input", {
+                        type: "text",
+                        value: item.keywords,
+                        disabled: locked,
+                        placeholder: t("batch.keywordsPlaceholder"),
+                        onChange: (e) => batch.updateItem(item.id, { keywords: e.target.value })
+                      })
+                    )
+                  )
+                );
+              })
+            ),
+            h(
+              "div",
+              { key: "batch-acts", className: "modal-acts" },
+              h("button", { type: "button", disabled: batchBusy, onClick: onCloseUpload }, t("common.cancel")),
+              h("button", {
+                type: "button",
+                className: "btn-primary",
+                disabled: batchBusy || batch.pendingUploadCount === 0,
+                onClick: () => batch.uploadAll()
+              }, batch.uploading ? t("batch.uploadingAll", { done: batch.uploadProgress.done, total: batch.uploadProgress.total }) : t("batch.uploadAll", { n: batch.pendingUploadCount }))
+            )
+          ] : [
             h(
               "div",
               {
@@ -3636,70 +5601,81 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                     if (e && typeof e.stopPropagation === "function") e.stopPropagation();
                     if (fileRef.current) fileRef.current.click();
                   }
-                }, "选择图片"),
-                h("div", { className: "mm-dropzone-hint" }, dragOver ? "松开鼠标即可导入图片" : "拖拽图片到这里，或点击选择")
+                }, locale === "en" ? "Choose Images" : "选择图片"),
+                h("div", { className: "mm-dropzone-hint" }, dragOver ? t("batch.dropRelease") : t("batch.dropHint"))
               )
             ),
             h(
               "div",
               { key: "hint", style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)", width: "100%" } },
-              "支持 jpg/png/gif/webp;动图 GIF 从这里上传保留动画,从聊天发给 AI 学图会被压成单帧"
+              locale === "en" ? "Supports jpg/png/gif/webp (multi-select for batch upload); animated GIFs stay animated here." : "支持 jpg/png/gif/webp;动图 GIF 从这里上传保留动画,从聊天发给 AI 学图会被压成单帧"
             ),
             h(
               "div",
               { key: "file", className: "field" },
-              h("label", null, upFile ? "已选: " + upFile.name + " (点击更换)" : "文件"),
+              h("label", null, upFile ? locale === "en" ? "Selected: " + upFile.name + " (click to replace)" : "已选: " + upFile.name + " (点击更换)" : locale === "en" ? "File" : "文件"),
               h("input", { type: "text", placeholder: upFile ? "" : "先选图片", value: "", readOnly: true, style: { display: "none" } })
             ),
             upFile ? h(
               "div",
               { key: "rec", className: "row", style: { width: "100%" } },
-              h("button", { className: "btn-primary", onClick: onRecognize, disabled: recognizing }, recognizing ? "AI 识别中…" : "AI 识别")
+              h("button", { className: "btn-primary", onClick: onRecognize, disabled: recognizing }, recognizing ? locale === "en" ? "Recognizing…" : "AI 识别中…" : locale === "en" ? "AI Recognize" : "AI 识别")
             ) : null,
             h(
               "div",
               { key: "tag", className: "field" },
-              h("label", null, "分类(必填)"),
+              h("label", null, locale === "en" ? "Category (required)" : "分类(必填)"),
               h(
                 "div",
                 { className: "row", style: { width: "100%" } },
                 h(
                   "select",
                   { value: upTag, onChange: (e) => setUpTag(e.target.value), style: { flex: 1 } },
-                  h("option", { value: "" }, "选择分类"),
-                  [.../* @__PURE__ */ new Set([...tags, ...Object.keys(TAG_ZH)])].map((t) => h("option", { key: t, value: t }, tagLabel(t))),
-                  h("option", { value: "__new__" }, "+ 新建分类")
+                  h("option", { value: "" }, locale === "en" ? "Select category" : "选择分类"),
+                  allTagOptions.map((tg) => h("option", { key: tg, value: tg }, tagOptionLabel(tg, locale))),
+                  h("option", { value: "__new__" }, locale === "en" ? "+ New Category" : "+ 新建分类")
                 ),
-                h("button", { onClick: () => onDeleteTag(), disabled: !upTag || upTag === "__new__", title: "删除该分类及其中所有表情包" }, "删除分类")
+                h("button", { onClick: () => onDeleteTag(), disabled: !upTag || upTag === "__new__", title: locale === "en" ? "Delete category and all its memes" : "删除该分类及其中所有表情包" }, locale === "en" ? "Delete Category" : "删除分类")
               ),
-              upTag === "__new__" ? h("input", { type: "text", value: upNewTag, placeholder: "新分类名,小写字母/数字/-/_", onChange: (e) => setUpNewTag(e.target.value), style: { width: "100%" } }) : null
+              upTag === "__new__" ? h("input", { type: "text", value: upNewTag, placeholder: locale === "en" ? "New tag: lowercase letters / digits / - / _" : "新分类名,小写字母/数字/-/_", onChange: (e) => setUpNewTag(e.target.value), style: { width: "100%" } }) : null
             ),
             h(
               "div",
               { key: "cap", className: "field" },
-              h("label", null, "描述"),
-              h("textarea", { value: upCaption, placeholder: "如:无语", rows: 2, onChange: (e) => setUpCaption(e.target.value) })
+              h("label", null, locale === "en" ? "Caption" : "描述"),
+              h("textarea", { value: upCaption, placeholder: locale === "en" ? "e.g. speechless" : "如:无语", rows: 2, onChange: (e) => setUpCaption(e.target.value) })
             ),
             h(
               "div",
               { key: "kw", className: "field" },
-              h("label", null, "关键词(空格分隔)"),
-              h("input", { type: "text", value: upKeywords, placeholder: "搜索用", onChange: (e) => setUpKeywords(e.target.value) })
+              h("label", null, locale === "en" ? "Keywords (space separated)" : "关键词(空格分隔)"),
+              h("input", { type: "text", value: upKeywords, placeholder: locale === "en" ? "For search" : "搜索用", onChange: (e) => setUpKeywords(e.target.value) })
             ),
             h(
               "div",
               { key: "acts", className: "modal-acts" },
-              h("button", { onClick: onCloseUpload }, "取消"),
-              h("button", { className: "btn-primary", onClick: onConfirmUpload, disabled: uploading }, uploading ? "上传中…" : "上传")
+              h("button", { onClick: onCloseUpload }, t("common.cancel")),
+              h("button", { className: "btn-primary", onClick: onConfirmUpload, disabled: uploading }, uploading ? locale === "en" ? "Uploading…" : "上传中…" : locale === "en" ? "Upload" : "上传")
             )
           ]
         }) : null,
+        h(PackHealthModal, {
+          open: healthOpen,
+          packId: packView,
+          packName: curPack ? curPack.name : packView,
+          apiPost: apiPost2,
+          applyRoot,
+          onFixed: () => onLoad(q, tagFilter),
+          onClose: () => setHealthOpen(false),
+          locale
+        }),
         h("input", {
           ref: fileRef,
           type: "file",
+          multiple: true,
           accept: "image/*",
           style: { display: "none" },
-          onChange: onPickFile
+          onChange: handleFileInputChange
         })
       );
     }
@@ -3715,12 +5691,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       remoteDirError,
       discoverCards,
       remoteBusy,
+      locale = "zh",
       onReloadDir,
       onStartArchive,
       onStartRemote,
       onOpenPreview
     }) {
       const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
       return h(
         react_default.Fragment,
         null,
@@ -3731,33 +5709,29 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             type: "text",
             value: remoteQuery,
             onChange: (e) => setRemoteQuery(e.target.value),
-            placeholder: "搜索图库…",
+            placeholder: t("discover.searchPlaceholder"),
             style: { flex: 1, minWidth: 160 }
           })
         ),
         remoteDirCached ? h(
           "div",
           { className: "notice", title: remoteDirError || void 0 },
-          "网络暂不可用,目录来自本地缓存,安装可能失败"
+          t("discover.cachedNotice")
         ) : null,
         discoverCards.length === 0 ? h(
           "div",
           { className: "mk-empty" },
-          remoteDirLoading ? "正在拉取图库目录…" : remoteDir === null ? h(
+          remoteDirLoading ? t("discover.loading") : remoteDir === null ? h(
             react_default.Fragment,
             null,
-            h("div", null, "图库目录暂不可用" + (remoteDirError ? ":" + String(remoteDirError).slice(0, 120) : "(检查网络或稍后重试)")),
-            h("button", { onClick: onReloadDir, style: { marginTop: 8 } }, "重试"),
-            h(
-              "div",
-              { style: { marginTop: 8, fontSize: 11, lineHeight: 1.6 } },
-              "国内网络可在 设置 → 图库目录源 选择「镜像源」;目录地址错误也会这样"
-            )
-          ) : mkQuery ? "没有匹配的图库" : h(
+            h("div", null, t("discover.unavailable") + (remoteDirError ? ":" + String(remoteDirError).slice(0, 120) : t("discover.unavailableFallback"))),
+            h("button", { onClick: onReloadDir, style: { marginTop: 8 } }, t("discover.retry")),
+            h("div", { style: { marginTop: 8, fontSize: 11, lineHeight: 1.6 } }, t("discover.mirrorGuide"))
+          ) : mkQuery ? t("discover.emptyMatch") : h(
             react_default.Fragment,
             null,
-            h("div", null, "目录暂无内容"),
-            h("button", { onClick: onReloadDir, style: { marginTop: 8 } }, "重试")
+            h("div", null, t("discover.emptyCatalog")),
+            h("button", { onClick: onReloadDir, style: { marginTop: 8 } }, t("discover.retry"))
           )
         ) : h("div", { className: "mk-grid" }, discoverCards.map((row) => h(PackCard, {
           key: row.key,
@@ -3769,7 +5743,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               className: "btn-primary",
               onClick: () => row.entry.archiveUrl ? onStartArchive(row.entry) : onStartRemote(row.entry.manifestUrl, row.entry.id || ""),
               disabled: remoteBusy || !!row.job
-            }, row.job ? "下载中…" : "安装")
+            }, row.job ? t("discover.downloading") : t("library.install"))
           ].filter(Boolean)
         })))
       );
@@ -3777,6 +5751,9 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
 
     // src/client/panel/tabs/SettingsTab.js
     function SettingsTab({
+      locale = "zh",
+      localeSetting = "auto",
+      onPickLocale,
       dirMode,
       dirDraft,
       setDirDraft,
@@ -3802,6 +5779,25 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       recognizeDefault,
       onPickRecognizeProvider,
       onSaveRecognizeModel,
+      embeddingEnabled = false,
+      embeddingBaseUrl = "",
+      setEmbeddingBaseUrl,
+      embeddingModel = "",
+      setEmbeddingModel,
+      embeddingHasApiKey = false,
+      embeddingApiKeyDraft = "",
+      setEmbeddingApiKeyDraft,
+      embeddingClearKey = false,
+      setEmbeddingClearKey,
+      embeddingSaving = false,
+      embeddingTesting = false,
+      embeddingTestResult = null,
+      embeddingJob = null,
+      hasRunningEmbeddingJob = false,
+      onToggleEmbedding,
+      onSaveEmbedding,
+      onTestEmbedding,
+      onSyncEmbeddings,
       sendGear,
       onPickSendGear,
       pickerSendOnClick,
@@ -3812,6 +5808,12 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onPickLayoutMode,
       allowLan,
       onToggleAllowLan,
+      diagnosticsBusy = false,
+      diagnosticsOpen = false,
+      setDiagnosticsOpen,
+      diagnosticsText = "",
+      onCopyDiagnostics,
+      onCopyDiagnosticsText,
       promptOn,
       companionPrompt,
       defaultPrompt,
@@ -3831,6 +5833,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onSaveAgentsMd
     }) {
       const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
+      const isEn = locale === "en";
       const switchEl = (checked, title, onToggle) => h("span", {
         className: "switch" + (checked ? " on" : ""),
         role: "switch",
@@ -3868,11 +5872,12 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         }
         return opts;
       };
+      const embedPct = embeddingJob && embeddingJob.total > 0 ? Math.min(100, Math.round((Number(embeddingJob.done) || 0) / embeddingJob.total * 100)) : 0;
       return h(
         react_default.Fragment,
         null,
         promptOpen ? h(Modal, {
-          title: "陪伴提示词(注入模型)",
+          title: isEn ? "Companion Prompt (Injected to Model)" : "陪伴提示词(注入模型)",
           style: { width: 460 },
           onClose: () => setPromptOpen(false),
           children: [
@@ -3907,8 +5912,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                 setPromptDraft(defaultPrompt);
                 setRootNotice("已重置为默认,点击保存生效");
               } }, "恢复默认"),
-              h("button", { onClick: () => setPromptOpen(false) }, "取消"),
-              h("button", { className: "btn-primary", onClick: onSaveCompanionPrompt }, "保存")
+              h("button", { onClick: () => setPromptOpen(false) }, t("common.cancel")),
+              h("button", { className: "btn-primary", onClick: onSaveCompanionPrompt }, t("common.save"))
             )
           ]
         }) : null,
@@ -3948,8 +5953,45 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { key: "acts", className: "modal-acts" },
-              h("button", { onClick: () => setAgentsOpen(false) }, "取消"),
-              h("button", { className: "btn-primary", onClick: onSaveAgentsMd, disabled: agentsSaving }, agentsSaving ? "保存中…" : "保存")
+              h("button", { onClick: () => setAgentsOpen(false) }, t("common.cancel")),
+              h("button", { className: "btn-primary", onClick: onSaveAgentsMd, disabled: agentsSaving }, agentsSaving ? t("common.saving") : t("common.save"))
+            )
+          ]
+        }) : null,
+        diagnosticsOpen ? h(Modal, {
+          title: t("settings.diagnostics.modalTitle"),
+          showCloseButton: true,
+          style: { width: 520 },
+          onClose: () => setDiagnosticsOpen(false),
+          children: [
+            h("div", { key: "hint", className: "hint" }, t("settings.diagnostics.hint")),
+            h("textarea", {
+              key: "ta",
+              value: diagnosticsText,
+              readOnly: true,
+              rows: 14,
+              spellCheck: false,
+              style: {
+                boxSizing: "border-box",
+                width: "100%",
+                minHeight: 240,
+                fontFamily: "ui-monospace, Consolas, monospace",
+                fontSize: 12,
+                lineHeight: 1.55,
+                background: "var(--dsw-alias-bg-layer-2)",
+                color: "var(--dsw-alias-label-primary)",
+                border: "1px solid var(--dsw-alias-border-l1)",
+                borderRadius: 8,
+                padding: 8,
+                whiteSpace: "pre",
+                overflowX: "auto"
+              }
+            }),
+            h(
+              "div",
+              { key: "acts", className: "modal-acts" },
+              h("button", { type: "button", onClick: onCopyDiagnosticsText }, t("common.copy")),
+              h("button", { type: "button", className: "btn-primary", onClick: () => setDiagnosticsOpen(false) }, t("common.close"))
             )
           ]
         }) : null,
@@ -3963,8 +6005,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { className: "mm-group-head" },
-              h("h4", { className: "mm-group-title" }, "图库源与识图"),
-              h("span", { className: "mm-group-desc" }, "远程目录镜像、本地扫描目录与视觉识图模型")
+              h("h4", { className: "mm-group-title" }, t("settings.group.source.title")),
+              h("span", { className: "mm-group-desc" }, t("settings.group.source.desc"))
             ),
             h(
               "div",
@@ -3972,7 +6014,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "图库目录源"),
+                h("div", { className: "section-title" }, isEn ? "Catalog Source" : "图库目录源"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4007,26 +6049,26 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                     },
                     style: { flex: 1, minWidth: 160 }
                   }),
-                  h("button", { className: "btn-primary", onClick: () => onSaveRemoteDirUrl(dirDraft) }, "保存")
+                  h("button", { className: "btn-primary", onClick: () => onSaveRemoteDirUrl(dirDraft) }, t("common.save"))
                 ) : null,
                 h("div", { className: "mm-setting-hint" }, dirSourceStatus)
               ),
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "扫描目录"),
+                h("div", { className: "section-title" }, isEn ? "Packs Scan Directory" : "扫描目录"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
                   h("input", { type: "text", value: packsDirInput, onChange: (e) => setPacksDirInput(e.target.value), placeholder: "自动扫描含 index.db 的子文件夹", style: { flex: 1, minWidth: 160 } }),
-                  h("button", { onClick: onPickDir }, "选择目录"),
-                  h("button", { className: "btn-primary", onClick: () => onSavePacksDir() }, "保存")
+                  h("button", { onClick: onPickDir }, isEn ? "Browse" : "选择目录"),
+                  h("button", { className: "btn-primary", onClick: () => onSavePacksDir() }, t("common.save"))
                 )
               ),
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "识图模型"),
+                h("div", { className: "section-title" }, isEn ? "Vision Recognition Model" : "识图模型"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4051,13 +6093,126 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                     className: "btn-primary",
                     onClick: () => onSaveRecognizeModel(recognizeProvider, recognizeModel),
                     style: { marginLeft: 8, flexShrink: 0 }
-                  }, "保存")
+                  }, t("common.save"))
                 ),
                 h(
                   "div",
                   { className: "mm-setting-hint" },
                   recognizeProvider && recognizeModel ? "AI 学图与上传识图使用 " + recognizeProvider + "/" + recognizeModel + ";两个都选「跟随默认」再保存即恢复默认" : recognizeProvider ? "再选一个模型后保存;标注「支持图片」的识图效果更好" : "跟随当前默认模型" + (recognizeDefault ? ": " + recognizeDefault.provider + " / " + recognizeDefault.model : "") + "。选支持图片的模型,识图更准"
                 )
+              ),
+              // 可选语义检索（Embedding · L4）
+              h(
+                "div",
+                { className: "mm-setting-item mm-embed-section", "data-settings-item": "embedding" },
+                h("div", { className: "section-title" }, t("settings.embedding.title")),
+                h(
+                  "div",
+                  { className: "row" },
+                  switchEl(
+                    embeddingEnabled,
+                    embeddingEnabled ? t("settings.embedding.on") : t("settings.embedding.off"),
+                    onToggleEmbedding
+                  ),
+                  h("span", { style: { fontSize: 12 } }, embeddingEnabled ? t("settings.embedding.on") : t("settings.embedding.off"))
+                ),
+                h("div", { className: "mm-setting-hint" }, t("settings.embedding.note")),
+                embeddingEnabled ? h(
+                  "div",
+                  { className: "mm-embed-panel" },
+                  h(
+                    "div",
+                    { className: "mm-embed-field" },
+                    h("label", null, t("settings.embedding.baseUrl")),
+                    h("input", {
+                      type: "text",
+                      value: embeddingBaseUrl,
+                      placeholder: t("settings.embedding.baseUrlPlaceholder"),
+                      onChange: (e) => setEmbeddingBaseUrl(e.target.value)
+                    })
+                  ),
+                  h(
+                    "div",
+                    { className: "mm-embed-field" },
+                    h("label", null, t("settings.embedding.model")),
+                    h("input", {
+                      type: "text",
+                      value: embeddingModel,
+                      placeholder: t("settings.embedding.modelPlaceholder"),
+                      onChange: (e) => setEmbeddingModel(e.target.value)
+                    })
+                  ),
+                  h(
+                    "div",
+                    { className: "mm-embed-field" },
+                    h("label", null, t("settings.embedding.apiKey")),
+                    h(
+                      "div",
+                      { className: "row", style: { width: "100%" } },
+                      h("input", {
+                        type: "password",
+                        autoComplete: "off",
+                        value: embeddingApiKeyDraft,
+                        disabled: embeddingClearKey,
+                        placeholder: embeddingHasApiKey ? t("settings.embedding.apiKeySaved") : t("settings.embedding.apiKeyPlaceholder"),
+                        onChange: (e) => setEmbeddingApiKeyDraft(e.target.value),
+                        style: { flex: 1, minWidth: 160 }
+                      }),
+                      embeddingHasApiKey ? h(
+                        "label",
+                        { className: "mm-embed-clear" },
+                        h("input", {
+                          type: "checkbox",
+                          checked: embeddingClearKey,
+                          onChange: (e) => {
+                            const checked = !!(e && e.target && e.target.checked);
+                            setEmbeddingClearKey(checked);
+                            if (checked) setEmbeddingApiKeyDraft("");
+                          }
+                        }),
+                        h("span", null, t("settings.embedding.clearKey"))
+                      ) : null
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "row", style: { width: "100%" } },
+                    h("button", {
+                      type: "button",
+                      className: "btn-primary",
+                      disabled: embeddingSaving,
+                      onClick: onSaveEmbedding
+                    }, embeddingSaving ? t("common.saving") : t("settings.embedding.save")),
+                    h("button", {
+                      type: "button",
+                      disabled: embeddingTesting || embeddingSaving,
+                      onClick: onTestEmbedding
+                    }, embeddingTesting ? t("settings.embedding.testing") : t("settings.embedding.test")),
+                    h("button", {
+                      type: "button",
+                      disabled: hasRunningEmbeddingJob || embeddingSaving,
+                      onClick: onSyncEmbeddings
+                    }, hasRunningEmbeddingJob ? t("settings.embedding.syncing") : t("settings.embedding.sync"))
+                  ),
+                  embeddingTestResult ? h("div", {
+                    className: "mm-embed-status" + (embeddingTestResult.ok ? " is-ok" : " is-err"),
+                    role: "status"
+                  }, embeddingTestResult.text) : null,
+                  embeddingJob ? h(
+                    "div",
+                    { className: "mk-progress-wrap mm-embed-progress", "data-embedding-job": embeddingJob.state || "" },
+                    h(
+                      "div",
+                      { className: "mk-progress" },
+                      embeddingJob.total > 0 ? h("div", { className: "mk-progress-bar", style: { width: embedPct + "%" } }) : h("div", { className: "mk-progress-bar" + (embeddingJob.state === "running" ? " mk-progress-unknown" : ""), style: embeddingJob.state === "done" ? { width: "100%" } : void 0 })
+                    ),
+                    h(
+                      "span",
+                      { className: "mk-progress-text" },
+                      (embeddingJob.message || (embeddingJob.state === "running" ? t("settings.embedding.syncing") : "")) + (embeddingJob.total > 0 ? " (" + (Number(embeddingJob.done) || 0) + "/" + embeddingJob.total + ", " + embedPct + "%" + (embeddingJob.embedded ? " · +" + embeddingJob.embedded : "") + (embeddingJob.skipped ? " · 跳过 " + embeddingJob.skipped : "") + (embeddingJob.failed ? " · 失败 " + embeddingJob.failed : "") + ")" : "")
+                    )
+                  ) : null
+                ) : null
               )
             )
           ),
@@ -4068,8 +6223,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { className: "mm-group-head" },
-              h("h4", { className: "mm-group-title" }, "发图与斗图策略"),
-              h("span", { className: "mm-group-desc" }, "控制 AI 的发图渠道、主动频率与提示词")
+              h("h4", { className: "mm-group-title" }, t("settings.group.strategy.title")),
+              h("span", { className: "mm-group-desc" }, t("settings.group.strategy.desc"))
             ),
             h(
               "div",
@@ -4077,7 +6232,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "发送方式"),
+                h("div", { className: "section-title" }, isEn ? "Send Mode" : "发送方式"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4103,7 +6258,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "主动发图"),
+                h("div", { className: "section-title" }, isEn ? "Proactive Frequency" : "主动发图"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4130,7 +6285,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "陪伴提示词"),
+                h("div", { className: "section-title" }, isEn ? "Companion Prompt" : "陪伴提示词"),
                 h(
                   "div",
                   { className: "row" },
@@ -4143,7 +6298,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                   h("button", { onClick: () => {
                     setPromptDraft(companionPrompt || defaultPrompt);
                     setPromptOpen(true);
-                  } }, "编辑提示词"),
+                  } }, isEn ? "Edit Prompt" : "编辑提示词"),
                   h(
                     "span",
                     { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } },
@@ -4160,8 +6315,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { className: "mm-group-head" },
-              h("h4", { className: "mm-group-title" }, "快捷发图与展示"),
-              h("span", { className: "mm-group-desc" }, "输入框选图交互、聊天气泡排版与 IM 缩图")
+              h("h4", { className: "mm-group-title" }, t("settings.group.picker.title")),
+              h("span", { className: "mm-group-desc" }, t("settings.group.picker.desc"))
             ),
             h(
               "div",
@@ -4169,7 +6324,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "快捷发图"),
+                h("div", { className: "section-title" }, isEn ? "Quick Picker" : "快捷发图"),
                 h(
                   "div",
                   { className: "row" },
@@ -4204,7 +6359,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "表情排布"),
+                h("div", { className: "section-title" }, isEn ? "Sticker Layout" : "表情排布"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4229,7 +6384,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "QQ 发图尺寸"),
+                h("div", { className: "section-title" }, isEn ? "QQ Resize" : "QQ 发图尺寸"),
                 h(
                   "div",
                   { className: "row", style: { width: "100%" } },
@@ -4266,8 +6421,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             h(
               "div",
               { className: "mm-group-head" },
-              h("h4", { className: "mm-group-title" }, "网络与高级"),
-              h("span", { className: "mm-group-desc" }, "局域网图库访问与 Agent 维护说明")
+              h("h4", { className: "mm-group-title" }, t("settings.group.advanced.title")),
+              h("span", { className: "mm-group-desc" }, t("settings.group.advanced.desc"))
             ),
             h(
               "div",
@@ -4275,7 +6430,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               h(
                 "div",
                 { className: "mm-setting-item" },
-                h("div", { className: "section-title" }, "局域网访问图库"),
+                h("div", { className: "section-title" }, isEn ? "LAN Pack Access" : "局域网访问图库"),
                 h(
                   "div",
                   { className: "row" },
@@ -4292,6 +6447,52 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                   "手机/平板用电脑的局域网 IP 打开 DSH Web 时,打开它才能加载表情包;只放行 IP 字面量(域名始终拒绝),需同一 Wi-Fi 且系统防火墙放行该端口"
                 )
               ),
+              // 语言选择器
+              h(
+                "div",
+                { className: "mm-setting-item", "data-settings-item": "language" },
+                h("div", { className: "section-title" }, t("settings.language.title")),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: localeSetting,
+                      "aria-label": t("settings.language.title"),
+                      title: t("settings.language.title"),
+                      onChange: (e) => {
+                        if (typeof onPickLocale === "function") onPickLocale(e.target.value);
+                      },
+                      style: { flex: 1, minWidth: 160 }
+                    },
+                    h("option", { value: "auto" }, t("settings.language.auto")),
+                    h("option", { value: "zh" }, t("settings.language.zh")),
+                    h("option", { value: "en" }, t("settings.language.en"))
+                  )
+                ),
+                h("div", { className: "mm-setting-hint" }, t("settings.language.hint"))
+              ),
+              // 脱敏诊断报告
+              h(
+                "div",
+                { className: "mm-setting-item", "data-settings-item": "diagnostics" },
+                h("div", { className: "section-title" }, t("settings.diagnostics.title")),
+                h(
+                  "div",
+                  { className: "row" },
+                  h("button", {
+                    type: "button",
+                    disabled: diagnosticsBusy,
+                    onClick: onCopyDiagnostics
+                  }, diagnosticsBusy ? t("settings.diagnostics.copying") : t("settings.diagnostics.copy")),
+                  diagnosticsText ? h("button", {
+                    type: "button",
+                    onClick: () => setDiagnosticsOpen(true)
+                  }, t("settings.diagnostics.view")) : null
+                ),
+                h("div", { className: "mm-setting-hint" }, t("settings.diagnostics.hint"))
+              ),
               h(
                 "div",
                 { className: "mm-setting-item" },
@@ -4299,7 +6500,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                 h(
                   "div",
                   { className: "row" },
-                  h("button", { onClick: onOpenAgentsMd }, "查看 / 编辑"),
+                  h("button", { onClick: onOpenAgentsMd }, isEn ? "View / Edit" : "查看 / 编辑"),
                   h(
                     "span",
                     { className: "mm-setting-hint", style: { width: "auto", flex: 1 } },
@@ -4391,6 +6592,24 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         }
       });
       const upload = useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotice });
+      const batch = useBatchUpload({
+        apiPost,
+        applyRoot,
+        load,
+        q,
+        tagFilter,
+        setNotice,
+        onAllUploaded: () => {
+          batch.clearBatch();
+          upload.closeUploadModal();
+        }
+      });
+      const handleCloseUpload = () => {
+        batch.clearBatch();
+        upload.closeUploadModal();
+      };
+      const locale = settings.locale || "zh";
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
       react_default.useEffect(() => {
         apiPost({ op: "getMemeRoot" }).then(applyRoot).catch(() => {
         });
@@ -4744,7 +6963,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             "aria-selected": panelTab === "library" ? "true" : "false",
             className: "mk-tab" + (panelTab === "library" ? " on" : ""),
             onClick: () => setPanelTab("library")
-          }, "图库", packs.length ? h("span", { className: "mk-tab-badge" }, "(" + packs.length + ")") : null),
+          }, t("tab.library"), packs.length ? h("span", { className: "mk-tab-badge" }, "(" + packs.length + ")") : null),
           h("button", {
             type: "button",
             role: "tab",
@@ -4754,14 +6973,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               setRootNotice("");
               setPanelTab("market");
             }
-          }, "发现", discoverCards.length ? h("span", { className: "mk-tab-badge" }, String(discoverCards.length)) : null),
+          }, t("tab.discover"), discoverCards.length ? h("span", { className: "mk-tab-badge" }, String(discoverCards.length)) : null),
           h("button", {
             type: "button",
             role: "tab",
             "aria-selected": panelTab === "settings" ? "true" : "false",
             className: "mk-tab" + (panelTab === "settings" ? " on" : ""),
             onClick: () => setPanelTab("settings")
-          }, "设置")
+          }, t("tab.settings"))
         ),
         panelTab === "library" ? h(
           "div",
@@ -4784,7 +7003,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             setEdit,
             uploadOpen: upload.uploadOpen,
             setUploadOpen: upload.setUploadOpen,
-            onCloseUpload: upload.closeUploadModal,
+            onCloseUpload: handleCloseUpload,
+            onClearSingleFile: upload.clearSingleFile,
             upFile: upload.upFile,
             upPreview: upload.upPreview,
             upTag: upload.upTag,
@@ -4798,6 +7018,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             uploading: upload.uploading,
             recognizing: upload.recognizing,
             fileRef: upload.fileRef,
+            batch,
+            apiPost,
+            applyRoot,
+            locale,
             onBack: () => {
               setPackView("");
               setRootNotice("");
@@ -4819,6 +7043,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             uploading: upload.uploading,
             remoteBusy,
             importFileRef,
+            locale,
             onOpenCreatePack: () => {
               setPackDraft({ id: "pack-" + Date.now().toString(36), name: "", description: "" });
               setPackTouched({});
@@ -4849,6 +7074,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             remoteDirError: settings.remoteDirError,
             discoverCards,
             remoteBusy,
+            locale,
             onReloadDir: settings.loadRemoteDir,
             onStartArchive: startArchive,
             onStartRemote: startRemote,
@@ -4867,10 +7093,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           { className: "meme-footer" },
           pluginVersion ? h("span", { title: "当前运行的 dsh-meme 版本(读自插件包 package.json)" }, "v" + pluginVersion) : null,
           pluginVersion ? h("span", null, "·") : null,
-          h("span", null, "觉得好用？"),
-          h("a", { href: "https://github.com/yyh-001/dsh-meme", target: "_blank", rel: "noopener noreferrer" }, "⭐ 去 GitHub 点个 Star"),
+          h("span", null, t("footer.like")),
+          h("a", { href: "https://github.com/yyh-001/dsh-meme", target: "_blank", rel: "noopener noreferrer" }, t("footer.star")),
           h("span", null, "·"),
-          h("a", { href: issueFormUrl(pluginVersion), target: "_blank", rel: "noopener noreferrer" }, "💬 反馈建议 / 提 issue")
+          h("a", { href: issueFormUrl(pluginVersion), target: "_blank", rel: "noopener noreferrer" }, t("footer.feedback"))
         ),
         h(PackDialogModal, {
           packDialog,
@@ -4958,6 +7184,16 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       detectAppBase,
       escapeCssUrl,
       cssUrl,
+      SUPPORTED_LOCALES,
+      TAG_EN,
+      normalizeLocaleSetting,
+      resolveLocale,
+      tagDisplay,
+      tagOptionLabel,
+      createTranslator,
+      getMemeLocale,
+      setMemeLocale,
+      subscribeMemeLocale,
       foldCaption,
       looseCaption,
       splitDescTokens,
@@ -4973,9 +7209,21 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       createOwnedStyle,
       STYLE_OWNER_ID,
       installMemeZoom,
+      RECENT_STORAGE_KEY,
+      PINNED_STORAGE_KEY,
+      RECENT_MAX,
+      memeHistoryKey,
+      getRecentKeys,
+      recordRecentMeme,
+      getPinnedKeys,
+      togglePinnedMeme,
+      isPinnedMeme,
+      clearHistoryCache,
       packOfUrl,
       pickerTagCounts,
       pickerFilter,
+      nextGridIndex,
+      computeGridColumns,
       fitPanelHeight,
       naturalPanelHeight,
       pickerHeightCap,
@@ -5005,7 +7253,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       PickerGrid,
       HoverPreview,
       useSettingAction,
-      useRemoteJobs
+      useRemoteJobs,
+      BATCH_RECOGNIZE_CONCURRENCY,
+      runWithConcurrency,
+      useBatchUpload,
+      PackHealthModal
     };
     if (module.exports && typeof module.exports === 'object' && !(Symbol.toStringTag in module.exports)) {
       Object.defineProperty(module.exports, Symbol.toStringTag, { value: 'Module' })

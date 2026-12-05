@@ -35,11 +35,10 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
 
   React.useEffect(() => () => revokeUpPreview(), [])
 
-  const closeUploadModal = () => {
+  const clearSingleFile = () => {
     revokeUpPreview()
     upData64Ref.current = ''
     upReadPromiseRef.current = null
-    setUploadOpen(false)
     setUpFile(null)
     setUpData64('')
     setUpPreview('')
@@ -47,6 +46,11 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
     setUpNewTag('')
     setUpCaption('')
     setUpKeywords('')
+  }
+
+  const closeUploadModal = () => {
+    clearSingleFile()
+    setUploadOpen(false)
   }
 
   const acceptFile = (file) => {
@@ -150,7 +154,7 @@ export function useUploadMeme({ apiPost, applyRoot, load, q, tagFilter, setNotic
   }
 
   return {
-    uploadOpen, setUploadOpen, closeUploadModal,
+    uploadOpen, setUploadOpen, closeUploadModal, clearSingleFile,
     upTag, setUpTag, upNewTag, setUpNewTag,
     upCaption, setUpCaption, upKeywords, setUpKeywords,
     upFile, upPreview, uploading, recognizing, fileRef,

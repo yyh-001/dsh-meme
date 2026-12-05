@@ -3,6 +3,7 @@
  */
 import { absAppPath } from './app-base.js'
 import { foldCaption, looseCaption } from './decorator/matcher.js'
+import { normalizeLocaleSetting } from '../shared/i18n.js'
 
 export async function apiGet(params) {
   const qs = new URLSearchParams()
@@ -78,10 +79,32 @@ export function setMemeLayoutMode(mode) {
   applyMemeLayout()
 }
 
+// 客户端共享界面语言偏好（auto | zh | en），管理面板与快捷选图器实时同步。
+let memeLocaleSetting = 'auto'
+const memeLocaleListeners = new Set()
+
+export const getMemeLocale = () => memeLocaleSetting
+
+export function setMemeLocale(locale) {
+  const next = normalizeLocaleSetting(locale)
+  if (next === memeLocaleSetting) return
+  memeLocaleSetting = next
+  for (const fn of memeLocaleListeners) {
+    try { fn(next) } catch (e) { /* ignore */ }
+  }
+}
+
+export function subscribeMemeLocale(fn) {
+  if (typeof fn !== 'function') return () => {}
+  memeLocaleListeners.add(fn)
+  return () => memeLocaleListeners.delete(fn)
+}
+
 const completedRemoteJobs = new Set()
 const memeMutationOps = new Set([
   'importMemePack', 'createMemePack', 'deleteMemePack', 'setPack', 'setMemeRoot',
   'setPacksDir', 'setPackEnabled', 'upload', 'update', 'delete', 'deleteTag', 'scanPack',
+  'fixPackHealth',
 ])
 
 export function invalidateMemeLibrary() {
