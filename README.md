@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <samp><a href="https://yyh-001.github.io/dsh-meme/">预览表情包</a> · <a href="https://github.com/yyh-001/dsh-meme-packs">图库市场</a> · <a href="https://github.com/yyh-001/dsh-meme/issues/new/choose">反馈问题</a> · <a href="./README.en.md">English</a> · <strong>中文</strong></samp>
+  <samp><a href="https://yyh-001.github.io/dsh-meme/">预览表情包</a> · <a href="https://github.com/yyh-001/dsh-meme-packs">图库市场</a> · <a href="./docs/ROADMAP.md">路线图</a> · <a href="./CHANGELOG.md">更新日志</a> · <a href="https://github.com/yyh-001/dsh-meme/issues/new/choose">反馈问题</a> · <a href="./README.en.md">English</a> · <strong>中文</strong></samp>
 </p>
 
 > [!IMPORTANT]
@@ -27,13 +27,13 @@
 
 ## 功能
 
-- 😊 **一键发图** — 输入框旁点 😊，搜索或按图库、情绪筛选，点图直接发送；默认把原图作为附件一起发给 AI（模型能直接看图，可在设置里关掉），关掉「点图直接发送」后只插到光标处，随文字一起发。
-- 🎭 **主动斗图** — AI 按聊天情绪自己找图接梗，分「关闭 / 看气氛 / 活跃 / 每轮都发」四档，提示词可改。
-- 📱 **IM / 手机斗图** — 经 dsh-im 接入 QQ、微信、飞书后，表情包以原生图片消息发出；手机经局域网 IP 打开 DSH Web 收发（默认关）。QQ 大图可开「QQ 发图尺寸」缩到 200–450px。
-- 🧠 **学会新图** — 上传图片说「把这张图入库」，AI 自动识别分类和描述；也可把图片拷进图库目录后点「扫描新增」（GIF 保留动画）。
-- 🗂️ **整理图库** — 用 `meme_list` / `meme_update` 让 AI 列清单、查重、改分类；删除留在面板，防误删。
-- 📦 **管理与分享** — 多图库开关、上传编辑、ZIP 导入导出、市场安装更新。
-- 🚀 **开箱即用** — 内置大肥鱼图库（24 张），零第三方运行依赖，使用 Node 内置 SQLite；QQ 缩图为可选能力。
+- 😊 **一键发图 & 极速键盘流** — 输入框旁点 😊，支持「全部 / 最近（LRU 24）/ 收藏（星标置顶）」速选、按图库/情绪筛选与方向键全键盘导航（`↑↓←→` / `Home` / `End` / `Esc`，`★` / `Alt+Click` / `P` 收藏）；默认只发 `[表情: 描述]` 文字标记，可在设置里开启「点图也把原图发给 AI」，关掉「点图直接发送」后只插到光标处随文字一起发。
+- 🎭 **高命中检索与主动斗图** — 内置 L1–L3 混合检索引擎（同库模板词去噪、口语同义词桥接、跨库多样性与曝光公平），并支持**可选 L4 Embedding 语义检索**（默认关闭，兼容 OpenAI / 本地 Ollama 等接口，异常自动无损回退）；主动斗图分「关闭 / 看气氛 / 活跃 / 每轮都发」四档，提示词可改。
+- 📱 **IM / 手机 / Remote 斗图** — 经 dsh-im 接入 QQ、微信、飞书，或经 Remote 客户端出图时以原生图片发出；手机可经局域网 IP 打开 DSH Web 收发（默认关，管理级高危接口仍限本机/可信反代）。QQ 大图可开「QQ 发图尺寸」缩到 200–450px。
+- 🧠 **学会新图 & 批量入库** — 聊天上传图片说「把这张图入库」由 AI 自动识别；管理面板支持**多文件拖拽批量上传 + 并发 AI 识图队列**，也可把图片拷进图库目录后点「扫描新增」（GIF 保留动画）。
+- 🗂️ **整理与图库体检** — 用 `meme_list` / `meme_update` 让 AI 列清单、查重、改分类；面板内置**图库健康体检与安全自愈**（检测孤儿记录、未入库图片、高套话模板、重复哈希与过期向量，绝不自动删除重复图）。
+- 📦 **管理、双语与诊断** — 多图库开关、ZIP 导入导出、市场安装更新、中/英文界面切换（i18n）与一键复制脱敏诊断报告。
+- 🚀 **开箱即用** — 内置大肥鱼图库（24 张），**零第三方运行依赖**，使用 Node 内置 SQLite（自动无损迁移至 Schema v2）；QQ 缩图为可选能力。
 
 ## 宣传视频
 
@@ -74,9 +74,9 @@
 
 打开 **设置 → 表情包**：
 
-- **图库** — 每个图库独立开关；卡片显示张数与占用，可管理图片、按分类筛选；「扫描新增」收编手动拷入的图片并清理失效记录；支持新建、ZIP 导入导出、投稿、删除与更新。
+- **图库** — 每个图库独立开关；卡片显示张数与占用，可管理图片、按分类筛选、**多图拖拽批量上传与并发 AI 识图**；内置「**图库体检**」检查死链/未入库/套话模板/重复哈希并支持安全修复；「扫描新增」收编手动拷入的图片并清理失效记录；支持新建、ZIP 导入导出、投稿、删除与更新。
 - **发现** — 预览市场图库并一键安装（Release ZIP 校验 SHA-256）。
-- **设置** — 扫描目录、主动发图、提示词、发送方式、识图模型、QQ 发图尺寸、表情排布、局域网访问、`AGENTS.md`。
+- **设置** — 分组卡片涵盖：扫描目录、主动发图与提示词、发送方式、识图模型、**可选 L4 Embedding 语义检索**（连接测试 + 增量向量同步）、QQ 发图尺寸、表情排布、**界面语言（中文 / English）**、局域网访问、`AGENTS.md` 与**一键复制脱敏诊断报告**。
 
 <details>
 <summary>设置页截图</summary>
@@ -159,15 +159,18 @@ meme_update path="C:\Users\<你>\.dsh\meme-packs\work\a.jpg" caption="加班到�
 
 ## 开发
 
-纯 ESM，没有构建步骤。克隆仓库后直接跑测试：
+服务端为纯 ESM，无需构建；客户端源码位于 `src/client/`，使用开发期 `esbuild` 确定性打包为 `client.js`（发布包保持零运行依赖）。克隆仓库后可运行校验与全量测试：
 
 ```sh
 git clone https://github.com/yyh-001/dsh-meme.git
 cd dsh-meme
-npm test
+npm install          # 仅安装开发期 esbuild（改 src/client/ 时需要）
+npm run build:client # 修改 src/client/ 后重新生成 client.js
+npm run check:client # 校验 client.js 与 src/client/ 严格一致
+npm test             # Node 内置 test runner（含检索黄金评测 CI 门禁）
 ```
 
-测试用 Node 内置 test runner（`node --test test/*.test.mjs`），发版前应全绿。本机用 `link:` 装进 profile 时，改完代码重启 DSH 即生效；给 agent 的硬约定见 [AGENTS.md](./AGENTS.md)。
+测试用 Node 内置 test runner（`node --test test/*.test.mjs`），发版前应全绿且通过 `npm run check:client`。本机用 `link:` 装进 profile 时，改完代码重启 DSH 即生效；给 agent 的硬约定见 [AGENTS.md](./AGENTS.md)，未来规划见 [ROADMAP.md](./docs/ROADMAP.md)。
 
 ## 交流反馈
 

@@ -1,6 +1,6 @@
 # dsh-meme 产品与工程演进路线图（Roadmap）
 
-> **文档状态**：Canonical Roadmap（基于 `v0.1.86` 后的架构重构、L1+L2+L3 检索引擎升级与 UI/动效焕新基线编制，面向 `v0.2.x` → `v1.0` 演进）  
+> **文档状态**：Canonical Roadmap（已落地 `v0.2.0` 全量演进里程碑，持续面向 `v0.3.x` → `v1.0` 演进）  
 > **适用范围**：核心插件仓库 [`dsh-meme`](../README.md) 及伴生生态 [`dsh-meme-packs`](https://github.com/yyh-001/dsh-meme-packs) / [`agent-expression`](https://github.com/yyh-001/agent-expression)
 
 ---
@@ -11,14 +11,14 @@
 
 | 维度 | 当前基线能力 | 关键量化指标 / 工程证据 |
 | --- | --- | --- |
-| **依赖与交付形态** | 纯 Node ≥ 22.13 原生 ESM + 内置 `node:sqlite`，**零第三方运行依赖**；`sharp` 为可选缩图能力，`esbuild` 仅作开发期客户端构建器 | 运行依赖 **0**；npm 打包产物 **140 files / 4.0 MB**（不含 `src/client/`、`test/`、`scripts/`） |
+| **依赖与交付形态** | 纯 Node ≥ 22.13 原生 ESM + 内置 `node:sqlite`，**零第三方运行依赖**；`sharp` 为可选缩图能力，`esbuild` 仅作开发期客户端构建器 | 运行依赖 **0**；npm 打包产物 **146 files / 4.07 MB**（不含 `src/client/`、`test/`、`scripts/`） |
 | **模块化代码架构** | 告别 3,990 行 `client.js`、3,261 行 `index.js` 与 1,185 行 `memes.js` 巨石；拆分为 `src/shared/`（3 模块）、`src/server/`（39 模块，8 大领域）、`src/client/`（28 模块 → 确定性产物 `client.js`） | [`index.js`](../index.js) 降至 **224 行**（18/18 导出兼容）；[`memes.js`](../memes.js) 降至 **70 行**（39/39 导出兼容）；CI 强门禁 `npm run check:client` |
 | **存储与 I/O 性能** | [`PackRegistry`](../src/server/storage/pack-registry.js) 实现 **零长只读句柄** 内存快照缓存（ADR-002）；[`SettingsStore`](../src/server/config/settings-store.js) 支持 `mtimeMs` 缓存与原子写；[`runInTransaction`](../src/server/storage/sqlite-store.js) 事务化批写 | Windows 市场更新零 `EPERM`（[`update-lock.test.mjs`](../test/update-lock.test.mjs)）；`/dsh-memes/*` $O(1)$ 白名单 + 异步读 + `ETag/304`；`?packId=all` 消除 2,000+ 次同步 `statSync` |
 | **L1+L2+L3 检索引擎** | L1 同 `(pack, tag)` 模板词去噪（[`denoise.js`](../src/server/search/denoise.js)）+ L2 多字段加权/IDF/85 组口语同义词桥接/逐词 2-gram/软 Top-K 跨库多样性（[`search.js`](../src/server/search/search.js)）+ L3 `ExposureTracker` 曝光衰减与冷启动加权 | 在 22 库 1,330 张真实图（[`bench-retrieval.mjs`](../scripts/bench-retrieval.mjs)）实测：总召回 **82.2% → 100.0%**，口语召回 **60.0% → 100.0%**，语义精准度 **47.4% → 92.4%**（严格 45.2%），大包垄断份额 **51.4% → 24.3%**，5 轮唯一曝光 **149 → 252 / 320**，平均延迟 **2.5–3.1 ms/query** |
 | **多渠道投递与服务** | 统一覆盖 Web、`dsh-im`（14 个 IM 渠道）、`dsh-qq-onebot`（账本精确识别 + QQ 缩图）、`dsh-qqbot`、`dsh-companion`、`dshRemote` 远程客户端出图；提供 `ctx.provide('dshMeme')` 只读服务（[`meme-service.js`](../src/server/search/meme-service.js)） | 4 个核心工具（`send_meme` / `learn_meme` / `meme_list` / `meme_update`）在无 WebServer 的无头 profile 下独立可用；渠道识别统一收口至 [`channel.js`](../src/server/delivery/channel.js) |
 | **安全防线** | ZIP Bomb 体积与偏移边界校验、SSRF 私网/重定向拦截、上传 8MB + 魔数校验、实例级 `HostGuard`、LAN 权限分层（ADR-003，[`security.js`](../src/server/http/security.js) 中 9 个高危管理 op 默认限回环/可信反代） | `adminDb` 接入 `ctx.effect` 卸载释放；[`panel.html`](../panel.html) 修复未转义 `innerHTML` |
 | **UI 与动效焕新** | 全面适配 DSH `--dsw-alias-*` 亮/暗双色原生主题与 `prefers-reduced-motion`；快捷面板触感弹簧动效、骨架屏、格子键盘聚焦；设置页 4 组卡片化分组、拖拽上传、灯箱缩放徽章与快捷键；独立兜底页 `panel.html` 同步升级 | 客户端拆出 `MemeBoardGate`（关闭面板时打字 **0 重渲染**）、独立 `HoverPreview`（划过网格 **0 全表重算**） |
-| **测试与上游生态** | Node 内置 test runner 驱动全量回归；GitHub Actions [`ci.yml`](../.github/workflows/ci.yml) 在 Node 22 & 24 双版本运行；上游图库仓库 [`dsh-meme-packs`](https://github.com/yyh-001/dsh-meme-packs) 已初具规模 | **473+ 测试用例 100% 通过**（~12.8s）；市场已收录 **22 套图库 / 1,330 张表情 / 469.2 MB**（其中前 3 套动图大包占 **376.3 MB / 80.2%**） |
+| **测试与上游生态** | Node 内置 test runner 驱动全量回归（含自包含检索黄金评测 CI 门禁）；GitHub Actions [`ci.yml`](../.github/workflows/ci.yml) 在 Node 22 & 24 双版本运行；上游图库仓库 [`dsh-meme-packs`](https://github.com/yyh-001/dsh-meme-packs) 已初具规模并接入去噪/体检脚本 | **515 测试用例 100% 通过**（~12.7s）；市场已收录 **22 套图库 / 1,330 张表情 / 469.2 MB**（其中前 3 套动图大包占 **376.3 MB / 80.2%**） |
 
 ---
 
@@ -89,7 +89,9 @@ flowchart LR
 
 ---
 
-### 阶段一 · v0.2.x（短期 · 1–2 个月）—— 交互极速闭环 & 检索深水区
+### 阶段一 · v0.2.x（已于 `v0.2.0` 主体落地 ✅）—— 交互极速闭环 & 检索深水区
+
+> **落地状态**：`0.2-1`（最近/收藏/键盘网格导航）、`0.2-2`（多图批量 AI 上传 + 图库健康体检与安全修复）、`0.2-3`（可选 L4 Embedding 混合 RRF 检索，默认关闭）、`0.2-4`（`dsh-meme-packs` `--denoise`/`--enrich`/`--lint` + `lint-packs.mjs`）、中英双语 i18n、Schema v2 自动迁移器、一键脱敏诊断报告与自包含检索黄金 CI 门禁均已落地并通过 515/515 全量测试。后续 `v0.2.x` 小版本仅保留斜杠唤起快捷键等细节打磨。
 
 **阶段目标**：把高频人工发图与养图链路打磨到极致顺手，同时将检索引擎推进至「L1–L3 零配置基线 + L4 可选混合语义」并打通上游图库质量规范。
 

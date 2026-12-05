@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <samp><a href="https://yyh-001.github.io/dsh-meme/">Pack showcase</a> · <a href="https://github.com/yyh-001/dsh-meme-packs">Pack marketplace</a> · <a href="https://github.com/yyh-001/dsh-meme/issues/new/choose">Report an issue</a> · <a href="./README.md">中文</a> · <strong>English</strong></samp>
+  <samp><a href="https://yyh-001.github.io/dsh-meme/">Pack showcase</a> · <a href="https://github.com/yyh-001/dsh-meme-packs">Pack marketplace</a> · <a href="./docs/ROADMAP.md">Roadmap</a> · <a href="./CHANGELOG.md">Changelog</a> · <a href="https://github.com/yyh-001/dsh-meme/issues/new/choose">Report an issue</a> · <a href="./README.md">中文</a> · <strong>English</strong></samp>
 </p>
 
 > [!IMPORTANT]
@@ -27,13 +27,13 @@
 
 ## Features
 
-- 😊 **Click to send** — open 😊 beside the composer, search or filter by pack and mood, and click to send. The original image is attached too by default so the model sees it (can be turned off in settings). Turn off “Click to send” and a click only inserts `[表情: caption]` at the caret, so text and sticker go out on Enter.
-- 🎭 **Proactive memes** — the AI picks a meme that fits the mood on its own; four levels (off / by mood / active / every turn), with an editable prompt.
-- 📱 **IM / mobile** — through dsh-im, QQ / WeChat / Feishu send memes as native image messages; open DSH Web over your LAN IP on a phone (off by default). “QQ send size” shrinks the IM copy to 200–450 px.
-- 🧠 **Learn new images** — upload an image and ask to save it; the AI identifies its category and caption. Drop files into a pack folder and click “Scan” (animated GIFs keep their frames).
-- 🗂️ **Organize packs** — ask the AI to list, find duplicates or recategorize with `meme_list` / `meme_update`; deletion stays in the panel.
-- 📦 **Manage and share** — multiple pack switches, upload/edit, ZIP import/export, marketplace install/update.
-- 🚀 **Ready to use** — Big Fat Fish (24 images) included, no third-party runtime dependencies, Node's built-in SQLite; QQ resizing is optional.
+- 😊 **Fast picker & keyboard flow** — open 😊 beside the composer for **All / Recent (LRU 24) / Pinned** tabs, pack & mood filters, and full arrow-key grid navigation (`↑↓←→` / `Home` / `End` / `Esc`; pin with `★` / `Alt+Click` / `P`). Clicking sends the `[表情: caption]` marker by default (attaching the raw image for the model can be enabled in settings); turning off “Click to send” inserts at the caret instead.
+- 🎭 **High-recall search & proactive memes** — built-in L1–L3 hybrid retrieval (pack boilerplate denoising, colloquial synonym bridging, cross-pack diversity & exposure fairness) plus **optional L4 Embedding semantic search** (off by default; works with OpenAI-compatible & local Ollama endpoints and falls back cleanly to L1–L3 on error). Four proactive levels (off / by mood / active / every turn) with editable prompt.
+- 📱 **IM / mobile / Remote** — native image delivery via dsh-im (QQ / WeChat / Feishu), OneBot, qqbot, and DSH Remote clients; optional LAN IP access for phones (off by default, with admin operations still restricted to loopback/trusted proxies). “QQ send size” shrinks the IM copy to 200–450 px.
+- 🧠 **Learn & batch upload** — upload in chat and ask the AI to save it, or drag-and-drop multiple files in the panel with a **concurrent AI recognition queue**; dropping files into a pack folder and clicking “Scan” keeps animated GIFs intact.
+- 🗂️ **Organize & pack health audit** — `meme_list` / `meme_update` for AI-assisted organization, plus a **Pack Health Audit & safe auto-fix** modal (checks orphans, unindexed files, boilerplate captions, duplicate hashes, stale vectors — never auto-deletes duplicates).
+- 📦 **Manage, bilingual UI & diagnostics** — independent pack switches, ZIP import/export, marketplace installs, live **Chinese / English (i18n)** switching, and one-click sanitized diagnostics export.
+- 🚀 **Ready to use** — Big Fat Fish (24 images) included, **zero third-party runtime dependencies**, Node's built-in SQLite (automatic lossless migration to Schema v2); QQ resizing is optional.
 
 ## Promo video
 
@@ -74,9 +74,9 @@ Once installed, 😊 appears beside the composer in any conversation. The old pa
 
 Open **设置 (Settings) → 表情包 (Memes)**:
 
-- **图库 (Packs)** — each pack has its own switch; cards show image count and disk size, with image management and category filtering. “扫描新增 (Scan)” indexes images you copied into the folder and cleans up stale rows; create, import/export ZIPs, submit, delete and update.
-- **发现 (Discover)** — preview marketplace packs and install them (Release ZIPs verify SHA-256).
-- **设置 (Settings)** — scan directory, proactive memes, prompt, send mode, recognition model, QQ send size, layout, LAN access, `AGENTS.md`.
+- **Packs (图库)** — independent enable switches, image counts & disk size, category filtering, **multi-file drag-and-drop batch upload with AI recognition queue**, and a **Pack Health** modal for auditing/safely fixing orphans and unindexed images; plus Scan, create, ZIP import/export, submit, delete and update.
+- **Discover (发现)** — preview marketplace packs and install them (Release ZIPs verify SHA-256).
+- **Settings (设置)** — grouped cards for scan directory, proactive memes & prompt, send mode, recognition model, **optional L4 Embedding semantic search** (connection test + incremental sync), QQ send size, layout, **UI language (zh / en)**, LAN access, `AGENTS.md`, and **one-click sanitized diagnostics**.
 
 <details>
 <summary>Settings screenshots</summary>
@@ -159,15 +159,18 @@ Other plugins in the same process can call `ctx.get('dshMeme')` (read-only): `pa
 
 ## Development
 
-Plain ESM, no build step. Clone the repository and run the tests:
+The server is plain ESM with no build step; the client source under `src/client/` compiles deterministically into `client.js` using `esbuild` as a dev-only dependency (runtime dependencies remain zero). Clone the repository and run checks and tests:
 
 ```sh
 git clone https://github.com/yyh-001/dsh-meme.git
 cd dsh-meme
-npm test
+npm install          # dev-only esbuild (needed when editing src/client/)
+npm run build:client # rebuild client.js after editing src/client/
+npm run check:client # verify client.js matches src/client/
+npm test             # Node built-in runner (includes golden retrieval CI gate)
 ```
 
-Tests use Node's built-in runner (`node --test test/*.test.mjs`) and should be green before a release. With a `link:` install into a profile, restart DSH to pick up changes. Agent-facing conventions live in [AGENTS.md](./AGENTS.md).
+Tests use Node's built-in runner (`node --test test/*.test.mjs`) and both `npm run check:client` and `npm test` should pass before release. With a `link:` install into a profile, restart DSH to pick up changes. Agent-facing conventions live in [AGENTS.md](./AGENTS.md) and the long-term roadmap in [docs/ROADMAP.md](./docs/ROADMAP.md).
 
 ## Community & feedback
 

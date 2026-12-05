@@ -83,7 +83,12 @@
     }
   }
 
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0f1117;
     --bg-glow: radial-gradient(960px 420px at 50% -120px, rgba(107, 136, 255, 0.14), transparent 70%);
     --surface: #171a23;
@@ -425,9 +430,17 @@
     align-items: center;
     gap: 6px;
     overflow-x: auto;
-    padding: 2px 0 1px;
+    padding: 2px 0 6px;
     scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
+  .tag-pills::-webkit-scrollbar { height: 4px; }
+  .tag-pills::-webkit-scrollbar-track { background: transparent; }
+  .tag-pills::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
+  .tag-pills::-webkit-scrollbar-button { display: none; }
   .tag-pills:empty { display: none; }
 
   .tag-pill {

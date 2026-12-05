@@ -70,3 +70,15 @@ Matching rules:
 Use wildcards only for suffixes whose DNS is controlled by a trusted platform (`*.trycloudflare.com`, `*.ngrok-free.app`, etc.), never for your own domain suffix. The plugin has no authentication of its own — put login/access control in front of the proxy/tunnel domain.
 
 **Sub-path deployment** (DSH mounted under `/app/<id>/` by the fnOS app centre, or an Nginx `location /dsh/`, etc.): since 0.1.77 the plugin derives the app prefix from the `<script src>` that loaded it, so API and image requests automatically carry the same prefix — no extra configuration. If after upgrading you still see “图库目录暂不可用” and the network panel shows requests at the site root (`/dsh-memes-api` instead of `/app/<id>/dsh-memes-api`), make sure the browser is not running a cached old `client.js`; reload or restart DSH.
+
+## One-click sanitized diagnostics (v0.2.0+)
+
+Before opening an issue, open **Settings → Memes → Settings** and click **Copy diagnostics report** (available on loopback or trusted reverse-proxy hosts; blocked with `403` on plain LAN IPs). The JSON summary includes plugin version, Node/OS, `sharp` availability, pack / Schema v2 / embedding readiness, and detected delivery channels, with home directory usernames and all API keys automatically redacted.
+
+## Optional L4 Embedding semantic search (v0.2.0+)
+
+- **Off by default, zero overhead**: when disabled or unconfigured, `send_meme` stays on the synchronous local L1–L3 engine and makes zero outbound network calls.
+- **Supported endpoints**: any OpenAI-compatible `/v1/embeddings` API, including local/LAN Ollama, vLLM, or LM Studio (e.g. `http://127.0.0.1:11434/v1`). Leave the API key blank for local endpoints that do not require auth.
+- **Connection test failed / upstream offline**: use **Test connection** in Settings first. If an enabled endpoint times out or returns 4xx/5xx at chat time, `send_meme` automatically falls back to L1–L3 without blocking replies.
+- **403 over LAN**: saving Embedding settings, testing connections, running vector sync, pack health audit/fix, and diagnostics export are admin-only operations restricted to loopback or configured trusted proxy hosts.
+- **API key privacy**: `embeddingApiKey` is stored only in `~/.dsh/dsh-expression.json` and is never echoed in API responses, UI fields, or diagnostics. Saving with an empty field preserves the stored key until explicitly cleared.

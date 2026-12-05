@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to `dsh-meme` are documented in this file.
+
+## [0.2.0] - 2026-12-05
+
+A major architecture, retrieval, UI/UX, and curation milestone building on `v0.1.86` while keeping **zero third-party runtime dependencies** and strict Windows zero-file-lock compatibility.
+
+### Highlights
+
+- **Modular Architecture & Deterministic Client Build**
+  - Refactored monolithic `index.js` (3,261 → ~232 lines, preserving all 18 exports), `memes.js` (1,185 → 70 lines, preserving all 39 exports), and `client.js` (3,990 lines → modular `src/client/` bundled deterministically via dev-only `esbuild` with `npm run check:client` CI gate).
+  - Introduced `PackRegistry` zero-long-handle in-memory snapshot cache, `SettingsStore` atomic writes + mtime cache, and transactional SQLite batch writes (`PRAGMA user_version` v1 → v2 lossless migration adding `use_when`, `ocr_text`, `phash`, and `meme_embeddings`).
+- **L1–L3 Retrieval Upgrade + Optional L4 Embedding Hybrid Search**
+  - **L1**: Automatic per-`(pack, tag)` boilerplate template denoising (`src/server/search/denoise.js`).
+  - **L2**: Multi-field weighted scoring (`caption`, `keywords`, `use_when`, `ocr_text`, `filename`), IDF weighting, 85+ colloquial Chinese synonym bridges, character 2-gram fallback, and soft Top-K cross-pack diversity.
+  - **L3**: `ExposureTracker` recency decay and cold-start fairness boost.
+  - **L4 (Optional, Off by Default)**: OpenAI-compatible & local Ollama/vLLM/LM Studio `/v1/embeddings` client with incremental `Float32Array` BLOB cache per pack, RRF fusion in `send_meme` (`searchAsync`), connection test & incremental sync UI, API key never echoed raw, and automatic zero-overhead fallback to L1–L3 when disabled or unreachable.
+  - Added self-contained golden retrieval CI gate (`test/retrieval-ci-gate.test.mjs`) and offline benchmark (`scripts/bench-retrieval.mjs`).
+- **UI/Motion Overhaul, Fast Picker UX & Bilingual i18n**
+  - Upgraded both the DSH client (`MemeBoard` / `MemePanel`) and standalone `panel.html` with native `--dsw-alias-*` light/dark theme tokens, tactile spring motion, full `prefers-reduced-motion` compliance, skeleton loaders, grouped settings cards, drag-and-drop upload, and keyboard lightbox.
+  - Added **All / Recent (LRU 24) / Pinned** quick-picker tabs (`★` / `Alt+Click` / `P` without accidental send) and full arrow-key grid navigation (`Arrow*` / `Home` / `End` / `Escape`) while preserving `MemeBoardGate` 0-rerender when closed.
+  - Added **multi-file batch upload with concurrency-2 AI recognition queue**, **Pack Health Audit & safe auto-fix modal** (detects orphans, unindexed files, boilerplate ratio, short captions, duplicate hashes, stale vectors; never auto-deletes duplicate files), and **one-click sanitized diagnostics export**.
+  - Added live **Chinese / English (`zh` / `en`) i18n** (`src/shared/i18n.js`, `locale/{zh,en}.json`).
+- **Delivery, Security & Hygiene**
+  - Added `dshRemote` / `remoteImage` tool-result attachment delivery (`test/remote-image.test.mjs`).
+  - Hardened ZIP bomb bounds/offset validation, SSRF private-IP/redirect blocking, LAN admin-only operation gating (`LAN_ADMIN_ONLY_OPS`), `adminDb` cleanup on plugin unload, and fixed `panel.html` `sel.innerHTML` XSS.
+  - Removed obsolete `cordis/` and `entry/` directories; added `.gitattributes` (LF) and GitHub Actions CI (`ci.yml` on Node 22 & 24).
+  - Updated default click-to-send behavior (`pickerAttachImage` defaults to `false`, sending `[表情: caption]` marker unless raw-image attachment is explicitly enabled).
+
+## [0.1.86] - 2026-11-23
+
+- Bundled `.dsh/skills/dsh-meme-maintenance` skill into npm package (#76).
+- Fixed first-open picker height jump 180 → 292 (#77).
+- Aligned companion prompt section order with DSH `0.2.3-alpha.2` (#78) and OneBot test isolation.
