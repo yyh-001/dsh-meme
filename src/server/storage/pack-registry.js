@@ -15,7 +15,7 @@ import { denoiseRowsKeywords } from '../search/denoise.js'
 import { buildCorpusStats, prepareSearchRow } from '../search/search.js'
 import { walkPackImages } from './pack-ops.js'
 import { bundledPacksDir, defaultMemeRoot, defaultPacksDir, isPackDir } from './paths.js'
-import { SELECT_ROWS } from './sqlite-store.js'
+import { readMemesRows } from './migrations.js'
 
 const packSizeCache = new Map()
 
@@ -156,7 +156,7 @@ export class PackRegistry {
     this.stats.dbOpens++
     const db = new DatabaseSync(indexPath, { readOnly: true })
     try {
-      rawRows = db.prepare(SELECT_ROWS).all()
+      rawRows = readMemesRows(db)
     } catch {
       rawRows = []
     } finally {

@@ -300,7 +300,9 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
 
       let keywordMiss = ''
       if (query) {
-        const found = memes.search(query, limit, tag, searchOpts)
+        const found = typeof memes.searchAsync === 'function'
+          ? await memes.searchAsync(query, limit, tag, searchOpts)
+          : memes.search(query, limit, tag, searchOpts)
         if (found.memes.length > 0) {
           recordRecentUrls(found.memes)
           const paths = await preparePaths(found.memes, pathMode, imChannel)

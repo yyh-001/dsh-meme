@@ -8,6 +8,7 @@ import { denoiseRowsKeywords } from '../search/denoise.js'
 import { fineTagsFor, moodNames, resolveMood } from '../search/mood.js'
 import { prepareSearchRow, searchRows } from '../search/search.js'
 import { defaultMemeRoot, isInsidePluginPackage } from './paths.js'
+import { readMemesRows } from './migrations.js'
 
 /** 图库索引的读取语句（内存快照与一次性读取共用）。 */
 export const SELECT_ROWS = "SELECT path, tag, file_name, caption, COALESCE(keywords, '') AS keywords FROM memes"
@@ -63,12 +64,12 @@ export class MemesStore {
     this.refresh()
   }
 
-  /** 一次性读全表并立即关闭连接（绝不在磁盘上留长连接）。 */
+  /** 一次性读全表并立即关闭连接（绝不在磁盘上留长连接，自动兼容 v1/v2 表结构）。 */
   readRows() {
     const db = new DatabaseSync(join(this.root, 'index.db'), { readOnly: true })
     let raw
     try {
-      raw = db.prepare(SELECT_ROWS).all()
+      raw = readMemesRows(db)
     } finally {
       try { db.close() } catch { /* 已关闭 */ }
     }
@@ -109,8 +110,8 @@ export class MemesStore {
       memes = memes.filter((m) => {
         const f = m._fields
         const hay = f
-          ? (f.tag + ' ' + f.caption + ' ' + f.keywords)
-          : ((m.tag || '') + ' ' + (m.caption ?? '') + ' ' + (m.keywords ?? '')).toLowerCase()
+          ? (f.tag + ' ' + f.caption + ' ' + f.keywords + (f.useWhen ? ' ' + f.useWhen : '') + (f.ocrText ? ' ' + f.ocrText : ''))
+          : ((m.tag || '') + ' ' + (m.caption ?? '') + ' ' + (m.keywords ?? '') + ' ' + (m.use_when ?? '') + ' ' + (m.ocr_text ?? '')).toLowerCase()
         return tokens.some((t) => hay.includes(t))
       })
     }

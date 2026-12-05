@@ -12,7 +12,9 @@ import { expandSynonyms } from './synonyms.js'
 
 export const FIELD_WEIGHTS = Object.freeze({
   caption: 3.0,
+  ocrText: 2.6,
   fileName: 2.5,
+  useWhen: 2.2,
   keywords: 1.5,
   tag: 0.8,
 })
@@ -51,11 +53,13 @@ function extractChineseBigrams(text, targetSet) {
   }
 }
 
-/** 构建单行预计算检索字段。 */
+/** 构建单行预计算检索字段（支持 v2 的 `use_when` 与 `ocr_text`，v1 空字段零开销兼容）。 */
 export function buildRowFields(row, denoisedKeywords) {
   const tag = String((row && row.tag) || '').toLowerCase()
   const caption = String((row && row.caption) || '').toLowerCase()
   const fileName = String((row && row.file_name) || '').toLowerCase()
+  const useWhen = String((row && row.use_when) || '').toLowerCase()
+  const ocrText = String((row && row.ocr_text) || '').toLowerCase()
   const rawKeywords = Array.isArray(row && row.keywords)
     ? row.keywords.join(' ')
     : String((row && row.keywords) || '')
@@ -63,11 +67,14 @@ export function buildRowFields(row, denoisedKeywords) {
   const effectiveKeywords = (denoisedKeywords !== undefined ? String(denoisedKeywords || '') : rawKeywords).toLowerCase()
   const kwList = keywordWords(effectiveKeywords)
   const keywordTokenSet = new Set(kwList)
-  const hay = (tag + ' ' + caption + ' ' + keywords + ' ' + fileName).trim()
+  const extraHay = (useWhen ? ' ' + useWhen : '') + (ocrText ? ' ' + ocrText : '')
+  const hay = (tag + ' ' + caption + ' ' + keywords + ' ' + fileName + extraHay).trim()
   return {
     tag,
     caption,
     fileName,
+    useWhen,
+    ocrText,
     keywords,
     denoisedKeywords: effectiveKeywords,
     keywordTokens: kwList,
@@ -109,6 +116,18 @@ export function buildCorpusStats(rows) {
     if (f.tag) seenTokens.add(f.tag)
     for (const part of f.caption.split(/[\s,，。！？、;；:：()（）“”"'【】\[\]\-_/]+/)) {
       if (part) seenTokens.add(part)
+    }
+    if (f.useWhen) {
+      for (const part of f.useWhen.split(/[\s,，。！？、;；:：()（）“”"'【】\[\]\-_/]+/)) {
+        if (part) seenTokens.add(part)
+      }
+      extractChineseBigrams(f.useWhen, seenBigrams)
+    }
+    if (f.ocrText) {
+      for (const part of f.ocrText.split(/[\s,，。！？、;；:：()（）“”"'【】\[\]\-_/]+/)) {
+        if (part) seenTokens.add(part)
+      }
+      extractChineseBigrams(f.ocrText, seenBigrams)
     }
     extractChineseBigrams(f.caption, seenBigrams)
     extractChineseBigrams(f.fileName, seenBigrams)
@@ -259,20 +278,33 @@ export class ExposureTracker {
   }
 }
 
-/** 计算单个词在单行 4 个字段上的加权得分：caption(3.0) > file_name(2.5) > denoised keywords(1.5) > tag(0.8)。 */
+/**
+ * 计算单个词在单行多字段上的加权得分：
+ * `caption(3.0) > ocr_text(2.6) > file_name(2.5) > use_when(2.2) > denoised keywords(1.5) > tag(0.8)`。
+ * 采用 best-field + 0.25 其余字段印证（dis_max tie-breaker），既奖励多字段一致印证，
+ * 又防止同词在 4-6 个字段重复出现把最高分抬得过高、误杀仅命中单个字段的合法候选。
+ */
 function scoreFieldMatch(f, term) {
-  let score = 0
-  if (f.caption && f.caption.includes(term)) score += FIELD_WEIGHTS.caption
-  if (f.fileName && f.fileName.includes(term)) score += FIELD_WEIGHTS.fileName
-  if (f.denoisedKeywords && f.denoisedKeywords.includes(term)) {
-    score += f.keywordTokenSet.has(term) ? FIELD_WEIGHTS.keywords : FIELD_WEIGHTS.keywords * 0.78
+  let best = 0
+  let sum = 0
+  const add = (w) => {
+    if (w > best) best = w
+    sum += w
   }
-  if (f.tag && f.tag.includes(term)) score += FIELD_WEIGHTS.tag
-  return score
+  if (f.caption && f.caption.includes(term)) add(FIELD_WEIGHTS.caption)
+  if (f.ocrText && f.ocrText.includes(term)) add(FIELD_WEIGHTS.ocrText)
+  if (f.fileName && f.fileName.includes(term)) add(FIELD_WEIGHTS.fileName)
+  if (f.useWhen && f.useWhen.includes(term)) add(FIELD_WEIGHTS.useWhen)
+  if (f.denoisedKeywords && f.denoisedKeywords.includes(term)) {
+    add(f.keywordTokenSet.has(term) ? FIELD_WEIGHTS.keywords : FIELD_WEIGHTS.keywords * 0.78)
+  }
+  if (f.tag && f.tag.includes(term)) add(FIELD_WEIGHTS.tag)
+  if (best === 0) return 0
+  return best + (sum - best) * 0.25
 }
 
 /** 软 Top-K 温度加权无放回抽样 + 跨库多样性交错。 */
-function sampleWithDiversity(candidates, limit, options = {}) {
+export function sampleWithDiversity(candidates, limit, options = {}) {
   if (candidates.length === 0 || limit <= 0) return []
   const rng = typeof options.rng === 'function' ? options.rng : Math.random
   const deterministic = options.deterministic === true || options.temperature === 0
@@ -391,31 +423,14 @@ function sampleWithDiversity(candidates, limit, options = {}) {
 }
 
 /**
- * 关键词搜图（升级版 L1 + L2 + L3，向后兼容旧签名 `searchRows(rows, query, limit = 8)`）。
- *
- * @param {Array<object>} rows
- * @param {string} query
- * @param {number} [limit=8]
- * @param {{
- *   corpusStats?: ReturnType<typeof buildCorpusStats>,
- *   exposureTracker?: ExposureTracker,
- *   recordExposure?: boolean,
- *   denoise?: boolean,
- *   synonyms?: boolean,
- *   bigrams?: boolean,
- *   diversify?: boolean,
- *   maxPerPack?: number,
- *   temperature?: number,
- *   deterministic?: boolean,
- *   rng?: () => number,
- * }} [options]
- * @returns {{query: string, tokens: string[], memes: object[]}}
+ * L1 + L2（+ 可选 L3 曝光）词法排序阶段，返回完整命中列表与分层候选池。
+ * 供 `searchRows` 与混合检索（L4 RRF 融合）共用，避免重复实现词法打分。
  */
-export function searchRows(rows, query, limit = 8, options = {}) {
+export function rankRowsLexical(rows, query, limit = 8, options = {}) {
   const tokens = keywordTokens(query)
-  if (tokens.length === 0) return { query: '', tokens: [], memes: [] }
+  if (tokens.length === 0) return { query: '', tokens: [], hits: [], pool: [] }
   const list = Array.isArray(rows) ? rows : []
-  if (list.length === 0) return { query: tokens.join(' '), tokens, memes: [] }
+  if (list.length === 0) return { query: tokens.join(' '), tokens, hits: [], pool: [] }
 
   // L1：若传入的行尚未由 PackRegistry 去噪，运行时自动执行去噪（小样本 <5/<8 不受影响）
   const needRuntimeDenoise = options.denoise !== false && list.some((r) => !(r && r._fields && r._fields.denoised))
@@ -511,7 +526,7 @@ export function searchRows(rows, query, limit = 8, options = {}) {
   }
 
   if (rawHits.length === 0) {
-    return { query: tokens.join(' '), tokens, memes: [] }
+    return { query: tokens.join(' '), tokens, hits: [], pool: [] }
   }
 
   // Pass 2：IDF 加权 + 多词覆盖度 + L3 曝光公平性
@@ -574,14 +589,50 @@ export function searchRows(rows, query, limit = 8, options = {}) {
     }
   }
 
-  const selected = sampleWithDiversity(pool, limit, options)
+  return {
+    query: tokens.join(' '),
+    tokens,
+    hits: rawHits,
+    pool,
+  }
+}
+
+/**
+ * 关键词搜图（升级版 L1 + L2 + L3，向后兼容旧签名 `searchRows(rows, query, limit = 8)`）。
+ *
+ * @param {Array<object>} rows
+ * @param {string} query
+ * @param {number} [limit=8]
+ * @param {{
+ *   corpusStats?: ReturnType<typeof buildCorpusStats>,
+ *   exposureTracker?: ExposureTracker,
+ *   recordExposure?: boolean,
+ *   denoise?: boolean,
+ *   synonyms?: boolean,
+ *   bigrams?: boolean,
+ *   diversify?: boolean,
+ *   maxPerPack?: number,
+ *   temperature?: number,
+ *   deterministic?: boolean,
+ *   rng?: () => number,
+ * }} [options]
+ * @returns {{query: string, tokens: string[], memes: object[]}}
+ */
+export function searchRows(rows, query, limit = 8, options = {}) {
+  const ranked = rankRowsLexical(rows, query, limit, options)
+  if (ranked.pool.length === 0) {
+    return { query: ranked.query, tokens: ranked.tokens, memes: [] }
+  }
+
+  const selected = sampleWithDiversity(ranked.pool, limit, options)
+  const tracker = options.exposureTracker || null
   if (tracker && options.recordExposure === true && selected.length > 0) {
     tracker.recordShown(selected)
   }
 
   return {
-    query: tokens.join(' '),
-    tokens,
+    query: ranked.query,
+    tokens: ranked.tokens,
     memes: selected,
   }
 }

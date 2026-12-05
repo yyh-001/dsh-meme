@@ -11,7 +11,8 @@ import { existsSync } from 'node:fs'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 import { defaultPacksDir, enabledPackIds } from '../storage/paths.js'
 import { fineTagsFor, moodNames, resolveMood } from './mood.js'
-import { ExposureTracker, searchRows } from './search.js'
+import { reciprocalRankFusion } from './embedding.js'
+import { ExposureTracker, rankRowsLexical, sampleWithDiversity, searchRows } from './search.js'
 
 /**
  * 创建有界 LRU `caption -> url` 映射表（默认上限 200）。
@@ -133,6 +134,7 @@ function weightedSampleMood(rows, n, tracker) {
  * @param {() => string} [deps.packsDirNow]
  * @param {ExposureTracker} [deps.exposureTracker]
  * @param {ReturnType<typeof createRecentCaptionUrls>} [deps.recentCaptionUrls]
+ * @param {ReturnType<import('./embedding.js').createEmbeddingManager>} [deps.embeddingManager]
  */
 export function createMultiPackSampler({
   registry,
@@ -142,6 +144,7 @@ export function createMultiPackSampler({
   packsDirNow: packsDirNowFn,
   exposureTracker = new ExposureTracker(),
   recentCaptionUrls = createRecentCaptionUrls(),
+  embeddingManager = null,
 }) {
   const getPacksDir = () => {
     if (typeof packsDirNowFn === 'function') return packsDirNowFn()
@@ -285,6 +288,122 @@ export function createMultiPackSampler({
         ...opts,
       })
       return { ...res, tags }
+    },
+
+    /**
+     * 可选 L4 混合检索：
+     * - 未配置/关闭 `embeddingManager` 或 `semanticRank` 返回 null/空时，直接委派现有同步 `search()`（零额外开销）；
+     * - 开启且有语义命中时，用 `reciprocalRankFusion` 融合 L1–L3 词法候选与 L4 余弦相似度排序，
+     *   再依次施加 L3 `ExposureTracker` 曝光公平性与 L2 跨库多样性交错。
+     */
+    async searchAsync(query, n = 8, tag = null, opts = {}) {
+      const q = String(query || '').trim()
+      if (
+        !q ||
+        !embeddingManager ||
+        typeof embeddingManager.semanticRank !== 'function' ||
+        (typeof embeddingManager.isEnabled === 'function' && !embeddingManager.isEnabled()) ||
+        (opts && opts.useEmbedding === false)
+      ) {
+        return sampler.search(query, n, tag, opts)
+      }
+
+      const target = collectTarget(opts && opts.packId)
+      const tags = moodNames()
+      if (target.missingPack) {
+        return { query: q.toLowerCase(), tokens: [], memes: [], tags, reason: '图库不存在: ' + target.missingPack }
+      }
+      if (target.emptyEnabled) {
+        return {
+          query: q.toLowerCase(),
+          tokens: [],
+          memes: [],
+          tags,
+          reason: '当前没有打开任何图库，去设置页把要用的图库开关打开',
+        }
+      }
+
+      const fine = fineTagsFor(tag)
+      const scoped = fine
+        ? target.rows.filter((r) => fine.includes(String(r.tag || '').toLowerCase()))
+        : target.rows
+      const corpusStats = registry.getCorpusStats(target.snaps)
+
+      const packsById = new Map()
+      for (const snap of target.snaps) {
+        if (snap && snap.meta && snap.meta.id && snap.meta.path) {
+          packsById.set(snap.meta.id, snap.meta.path)
+        }
+      }
+
+      let semanticHits = null
+      try {
+        semanticHits = await embeddingManager.semanticRank(q, scoped, {
+          packsById,
+          minScore: opts && opts.semanticMinScore,
+          topK: Math.max(n * 8, 64),
+        })
+      } catch {
+        semanticHits = null
+      }
+
+      const tracker = opts && opts.useExposure === false ? null : exposureTracker
+      const recordExposure = opts && opts.recordExposure !== undefined ? opts.recordExposure : true
+
+      // L4 不可用/无缓存向量/无命中：无缝回退纯 L1–L3
+      if (!Array.isArray(semanticHits) || semanticHits.length === 0) {
+        const res = searchRows(scoped, query, n, {
+          corpusStats,
+          exposureTracker: tracker,
+          recordExposure,
+          ...opts,
+        })
+        return { ...res, tags }
+      }
+
+      // L1–L2 纯词法排序（先不乘曝光系数，RRF 融合后再统一施加 L3 曝光与 L2 跨库多样性）
+      const lexical = rankRowsLexical(scoped, query, Math.max(n * 4, 32), {
+        corpusStats,
+        ...opts,
+        exposureTracker: null,
+        recordExposure: false,
+      })
+
+      const fused = reciprocalRankFusion(lexical.pool, semanticHits, {
+        k: opts && opts.rrfK !== undefined ? opts.rrfK : 60,
+        semanticWeight: opts && opts.semanticWeight !== undefined ? opts.semanticWeight : 1.0,
+        lexicalWeight: opts && opts.lexicalWeight !== undefined ? opts.lexicalWeight : 1.0,
+      })
+
+      if (fused.length === 0) {
+        return { query: lexical.query || q.toLowerCase(), tokens: lexical.tokens, memes: [], tags, hybrid: true }
+      }
+
+      if (tracker) {
+        for (const hit of fused) {
+          hit.score *= tracker.multiplier(hit.row)
+        }
+        fused.sort((a, b) => b.score - a.score)
+      }
+
+      // RRF 分数区间较紧凑，过滤明显低分尾部并使用更锐利的默认采样温度以保持头部精度
+      const fusedFloor = fused[0].score * 0.45
+      const fusedPool = fused.filter((h) => h.score >= fusedFloor)
+      const selected = sampleWithDiversity(fusedPool, n, {
+        ...opts,
+        temperature: opts && opts.temperature !== undefined ? opts.temperature : 0.06,
+      })
+      if (tracker && recordExposure && selected.length > 0) {
+        tracker.recordShown(selected)
+      }
+
+      return {
+        query: lexical.query || q.toLowerCase(),
+        tokens: lexical.tokens,
+        memes: selected,
+        tags,
+        hybrid: true,
+      }
     },
 
     /** 单遍 O(P) 统计所有启用图库的真实 tag 分布（张数降序，issue #53）。 */

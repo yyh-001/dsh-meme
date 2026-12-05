@@ -26,6 +26,12 @@ export const LAN_ADMIN_ONLY_OPS = new Set([
   'createMemePack',
   'delete',
   'deleteTag',
+  'setEmbeddingConfig',
+  'testEmbedding',
+  'syncEmbeddings',
+  'inspectPackHealth',
+  'fixPackHealth',
+  'getDiagnostics',
 ])
 
 export function isLanAdminOnlyOp(op) {

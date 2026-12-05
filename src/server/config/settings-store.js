@@ -48,6 +48,58 @@ export function normalizeQqSendEdge(value) {
   return Math.max(200, Math.min(450, Math.round(n)))
 }
 
+export const SUPPORTED_LOCALES = Object.freeze(['auto', 'zh', 'en'])
+
+export function normalizeLocale(value) {
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  if (raw === 'zh' || raw.startsWith('zh-')) return 'zh'
+  if (raw === 'en' || raw.startsWith('en-')) return 'en'
+  return 'auto'
+}
+
+/**
+ * 归一化可选 L4 Embedding 的 OpenAI 兼容 Base URL：
+ * 允许本机回环 / 局域网（Ollama / vLLM / LM Studio）与公网 HTTPS 端点，拒绝非 http(s) 协议。
+ */
+export function normalizeEmbeddingBaseUrl(value) {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.length > 500) return ''
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+    if (!parsed.host) return ''
+    return raw.replace(/\/+$/, '')
+  } catch {
+    return ''
+  }
+}
+
+/** 归一化可选 L4 Embedding 配置（默认关闭；密钥仅用于本地持久化与出站鉴权，不对外回显）。 */
+export function normalizeEmbeddingSettings(settings = {}) {
+  const obj = settings && typeof settings === 'object' ? settings : {}
+  const enabledRaw = obj.embeddingEnabled !== undefined ? obj.embeddingEnabled : obj.enabled
+  const baseUrlRaw = obj.embeddingBaseUrl !== undefined ? obj.embeddingBaseUrl : obj.baseUrl
+  const apiKeyRaw = obj.embeddingApiKey !== undefined ? obj.embeddingApiKey : obj.apiKey
+  const modelRaw = obj.embeddingModel !== undefined ? obj.embeddingModel : obj.model
+  return {
+    embeddingEnabled: enabledRaw === true,
+    embeddingBaseUrl: normalizeEmbeddingBaseUrl(baseUrlRaw),
+    embeddingApiKey: typeof apiKeyRaw === 'string' ? apiKeyRaw.trim().slice(0, 512) : '',
+    embeddingModel: typeof modelRaw === 'string' ? modelRaw.trim().slice(0, 200) : '',
+  }
+}
+
+/** 返回可安全暴露给前端/HTTP 负载的 Embedding 配置摘要（绝不包含明文 API Key）。 */
+export function publicEmbeddingPayload(settings = {}) {
+  const norm = normalizeEmbeddingSettings(settings)
+  return {
+    embeddingEnabled: norm.embeddingEnabled,
+    embeddingBaseUrl: norm.embeddingBaseUrl,
+    embeddingModel: norm.embeddingModel,
+    embeddingHasApiKey: Boolean(norm.embeddingApiKey),
+  }
+}
+
 /** 从设置对象解析当前生效的主动发图档位（兼容旧版 0-100% 概率字段）。 */
 export function resolveSendGear(settings = {}) {
   if (typeof settings.sendGear === 'string') return normalizeSendGear(settings.sendGear)

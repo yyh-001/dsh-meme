@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { packSlug } from '../../../shared/format.js'
+import { fixPackHealth as runFixPackHealth, inspectPackHealth as runInspectPackHealth } from '../../storage/health.js'
 import { SCAN_IMAGE_EXTS, scanRowFor } from '../../storage/pack-ops.js'
 import { dshHome, enabledPackIds, isPackDir, packDeleteDir } from '../../storage/paths.js'
 import { runInTransaction } from '../../storage/sqlite-store.js'
@@ -25,7 +26,18 @@ export function createPackHandlers(deps) {
     reloadMemeStore,
     enablePack,
     jobManager,
+    embeddingManager,
   } = deps
+
+  const resolveHealthPack = (packId) => {
+    const requested = String(packId || '').trim()
+    if (requested) {
+      const hit = listAllPacks(false).find((p) => p.id === requested)
+      if (!hit) throw new Error('图库不存在: ' + requested)
+      return { id: hit.id, root: hit.path }
+    }
+    return { id: activePackId(), root: activeStore.root }
+  }
 
   const remoteSubs = () => {
     const subs = settingsStore.read().remoteSubs
@@ -221,6 +233,46 @@ export function createPackHandlers(deps) {
         parent: dirname(dir) === dir ? '' : dirname(dir),
         entries,
         breadcrumbs: crumbs,
+      }
+    },
+
+    inspectPackHealth(body) {
+      const target = resolveHealthPack(body && body.packId)
+      const audit = runInspectPackHealth(target.root, target.id)
+      return {
+        ok: true,
+        ...audit,
+      }
+    },
+
+    fixPackHealth(body) {
+      const target = resolveHealthPack(body && body.packId)
+      const pruneBoilerplate = body.pruneBoilerplate !== false
+      const removeDeadRows = body.removeDeadRows !== false
+      const indexNewFiles = body.indexNewFiles === true
+      const result = runFixPackHealth(target.root, {
+        pruneBoilerplate,
+        removeDeadRows,
+        indexNewFiles,
+      })
+      registry.invalidate(target.id)
+      registry.invalidate(target.root)
+      if (resolve(target.root) === resolve(activeStore.root) && typeof activeStore.refresh === 'function') {
+        activeStore.refresh()
+      }
+      if (embeddingManager && typeof embeddingManager.invalidatePackCache === 'function') {
+        embeddingManager.invalidatePackCache(target.root)
+      }
+      const parts = []
+      if (result.prunedKeywords > 0) parts.push('清洗噪声关键词 ' + result.prunedKeywords + ' 条')
+      if (result.removedDead > 0) parts.push('移除失效记录 ' + result.removedDead + ' 条')
+      if (result.indexedNew > 0) parts.push('补录未入库图片 ' + result.indexedNew + ' 张')
+      const message = parts.length > 0 ? '已完成修复：' + parts.join('，') : '未发现需要自动修复的条目'
+      return {
+        ok: true,
+        ...result,
+        message,
+        ...packPayload(),
       }
     },
   }

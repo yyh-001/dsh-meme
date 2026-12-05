@@ -15,13 +15,16 @@ import { join, resolve } from 'node:path'
 import { ROUTE } from '../../shared/constants.js'
 import {
   normalizeLayoutMode,
+  normalizeLocale,
   normalizeQqSendEdge,
   normalizeSendMode,
+  publicEmbeddingPayload,
   resolveSendGear,
 } from '../config/settings-store.js'
 import { DEFAULT_COMPANION_PROMPT } from '../delivery/prompt-builder.js'
 import { sharpStatus } from '../delivery/qq-resize.js'
 import { enabledPackIds } from '../storage/paths.js'
+import { createEmbeddingHandlers } from './api-handlers/embedding.js'
 import { createMemeHandlers } from './api-handlers/memes.js'
 import { createPackHandlers } from './api-handlers/packs.js'
 import { createRemoteHandlers } from './api-handlers/remote.js'
@@ -52,8 +55,8 @@ function filterSnapshotRows(rows, tag, query) {
     out = out.filter((m) => {
       const f = m._fields
       const hay = f
-        ? (f.tag + ' ' + f.caption + ' ' + f.keywords)
-        : ((m.tag || '') + ' ' + (m.caption ?? '') + ' ' + (m.keywords ?? '')).toLowerCase()
+        ? (f.tag + ' ' + f.caption + ' ' + f.keywords + (f.useWhen ? ' ' + f.useWhen : '') + (f.ocrText ? ' ' + f.ocrText : ''))
+        : ((m.tag || '') + ' ' + (m.caption ?? '') + ' ' + (m.keywords ?? '') + ' ' + (m.use_when ?? '') + ' ' + (m.ocr_text ?? '')).toLowerCase()
       return tokens.some((t) => hay.includes(t))
     })
   }
@@ -69,6 +72,7 @@ export function buildApiOpMap(deps) {
     createPackHandlers(deps),
     createSettingsHandlers(deps),
     createRemoteHandlers(deps),
+    createEmbeddingHandlers(deps),
   ]
   const map = new Map()
   for (const group of groups) {
@@ -139,6 +143,7 @@ export function createApiRouteHandler(deps) {
         remoteSubs,
         remoteDirUrl: catalogService.remoteDirUrlList(),
         layoutMode: normalizeLayoutMode(s.layoutMode),
+        locale: normalizeLocale(s.locale),
         pickerSendOnClick: s.pickerSendOnClick !== false,
         pickerAttachImage: s.pickerAttachImage === true,
         ...recognizeSettingsPayload(s),
@@ -268,9 +273,11 @@ export function createPackPayload({
       pickerSendOnClick: s.pickerSendOnClick !== false,
       pickerAttachImage: s.pickerAttachImage === true,
       layoutMode: normalizeLayoutMode(s.layoutMode),
+      locale: normalizeLocale(s.locale),
       allowLanAccess: s.allowLanAccess === true,
       recognizeProvider: String(s.recognizeProvider || ''),
       recognizeModel: String(s.recognizeModel || ''),
+      ...publicEmbeddingPayload(s),
       pluginVersion,
       remoteSubs: Array.isArray(s.remoteSubs) ? s.remoteSubs : [],
       remoteDirUrl: catalogService.remoteDirUrlList(),

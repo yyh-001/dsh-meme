@@ -36,6 +36,7 @@ import { sniffImageMime } from './src/server/media/sniff.js'
 import { createCatalogService, parseDownloadCounts } from './src/server/remote/catalog.js'
 import { createRemoteDownloader } from './src/server/remote/downloader.js'
 import { cleanupStaleTmpDirs, createRemoteJobManager } from './src/server/remote/job-manager.js'
+import { createEmbeddingManager } from './src/server/search/embedding.js'
 import { createMemeService, createMultiPackSampler, createRecentCaptionUrls } from './src/server/search/multi-pack.js'
 import { ExposureTracker } from './src/server/search/search.js'
 import { PackRegistry, resolveActiveRoot } from './src/server/storage/pack-registry.js'
@@ -144,8 +145,15 @@ export function apply(ctx, config = {}) {
     return assembled
   })
 
+  const embeddingManager = createEmbeddingManager({
+    settingsStore,
+    registry,
+    packsDirNow,
+    extraRoot: () => activeStore.root,
+    activePackId,
+  })
   const sampler = createMultiPackSampler({
-    registry, settingsStore, activeStore, activePackId, packsDirNow, exposureTracker, recentCaptionUrls,
+    registry, settingsStore, activeStore, activePackId, packsDirNow, exposureTracker, recentCaptionUrls, embeddingManager,
   })
   if (typeof ctx.provide === 'function') {
     try { ctx.provide('dshMeme', createMemeService({ sampler })) } catch { /* 重复注册容错 */ }
@@ -205,7 +213,7 @@ export function apply(ctx, config = {}) {
       ctx, hostGuard, allowLanAccess, allowLanAdmin, registry, settingsStore, activeStore, getAdminDb,
       packsDirNow, activePackId, listAllPacks, packPayload, ...userPack, recognizeSelection,
       defaultRecognizeSelection, reloadMemeStore, enablePack, catalogService, downloader, jobManager,
-      recentCaptionUrls, pluginRoot: PLUGIN_ROOT,
+      recentCaptionUrls, embeddingManager, channels, pluginVersion: PLUGIN_VERSION, pluginRoot: PLUGIN_ROOT,
     })
     registerExportRoute(ctx, webServer, { hostGuard, allowLanAccess, activeStore, listAllPacks: () => listAllPacks(false), getAdminDb })
     const { memeSize } = registerPanelRoute(ctx, webServer, { hostGuard, allowLanAccess, config, pluginRoot: PLUGIN_ROOT })

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LAYOUT_MODES, SEND_GEARS, SEND_MODES } from '../../../shared/constants.js'
 import { REMOTE_DIR_PRESETS } from '../../../shared/mirrors.js'
-import { normalizeQqSendEdge } from '../../config/settings-store.js'
+import { SUPPORTED_LOCALES, normalizeQqSendEdge } from '../../config/settings-store.js'
 import { sharpStatus } from '../../delivery/qq-resize.js'
 import { recognizeCatalog } from '../../media/recognize.js'
 import { dirSourceLabel } from '../../remote/catalog.js'
@@ -183,6 +183,23 @@ export function createSettingsHandlers(deps) {
         message: enabled
           ? '已允许局域网访问:手机/平板用电脑的局域网 IP 打开 DSH Web 即可看到表情包(同一 Wi-Fi;防火墙需放行该端口)'
           : '已关闭局域网访问:图库路由恢复只接受本机回环请求',
+      }
+    },
+
+    setLocale(body) {
+      const locale = String(body.locale == null ? '' : body.locale).trim().toLowerCase()
+      if (!SUPPORTED_LOCALES.includes(locale)) {
+        throw new Error('界面语言只能是 auto / zh / en')
+      }
+      settingsStore.write({ locale })
+      const message = locale === 'en'
+        ? 'Language switched to English'
+        : (locale === 'zh' ? '界面语言已切换为中文' : '界面语言已设为跟随系统')
+      return {
+        ok: true,
+        locale,
+        ...packPayload(),
+        message,
       }
     },
   }
