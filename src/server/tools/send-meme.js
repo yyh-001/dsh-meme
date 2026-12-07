@@ -129,11 +129,11 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       enabledNote +
       (webMode
         ? (imReady
-            ? '发送方式看工具结果末尾的说明:Web 聊天把 [表情: 描述] 原样写进回复(描述抄候选原文,不要带网址;标记里的冒号用半角 :);IM/QQ 渠道把候选 path 传给对应的原生图片投递工具(dsh-im 为 dsh_im_return_file,OneBot 为 qq_send_image),不要写 [表情: ...] 标记。'
-            : '发送方式看工具结果末尾的说明:Web 聊天把 [表情: 描述] 原样写进回复(描述必须抄候选原文,不要带网址;标记里的冒号用半角 :);如果结果说明要求用原生图片投递工具(IM/QQ 渠道),把候选 path 原样传给该工具,不要写 [表情: ...] 标记。')
+            ? '发送方式看工具结果里的「发图」说明:Web 聊天把 [表情: 描述] 原样写进回复(描述抄候选原文,不要带网址;标记里的冒号用半角 :);IM/QQ 渠道把候选 path 传给对应的原生图片投递工具(dsh-im 为 dsh_im_return_file,OneBot 为 qq_send_image),不要写 [表情: ...] 标记。'
+            : '发送方式看工具结果里的「发图」说明:Web 聊天把 [表情: 描述] 原样写进回复(描述必须抄候选原文,不要带网址;标记里的冒号用半角 :);如果结果说明要求用原生图片投递工具(IM/QQ 渠道),把候选 path 原样传给该工具,不要写 [表情: ...] 标记。')
         : '两步:search 看候选,再用 send + path 发出。') +
       (toolImageOf ? '远程客户端渲染时没有前端配图器:[表情: 描述] 在那边只会显示成一行文字,所以工具结果可能要求你改用 send + path,图会随工具结果直接送达。' : '') +
-      '发送方式以设置里的「发送方式」下拉框为准(自动/纯文字/图片),每次结果末尾的「发图」说明会告诉你怎么发。' +
+      '发送方式以设置里的「发送方式」下拉框为准(自动/纯文字/图片),每次结果里的「发图」说明会告诉你怎么发。' +
       '气氛对了就主动发;发完短接,让图自己说话。',
     parameters,
     output: {
@@ -238,6 +238,8 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       const delivery = imMode ? deliveryToolOf(imChannel) : null
 
       const captionOf = (m) => String(m.caption || m.file_name || '').slice(0, 80)
+      /** 可直接粘贴的标记:与 lines() 里的候选行逐字一致(半角冒号 + 空格,issue #80) */
+      const tokenOf = (caption) => '[表情: ' + caption + ']'
       const absolutePathOf = (m) => {
         try { return memes.resolveStored(m.path) } catch { return String(m.path || '') }
       }
@@ -280,7 +282,16 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         if (textMode) return rows.map((m) => ({ tag: m.tag, caption: captionOf(m), library: libraryOf(m) }))
         if (imMode || remoteMode) return rows.map((m, i) => ({ path: sendable(i), tag: m.tag, caption: captionOf(m), library: libraryOf(m) }))
         return webMode
-          ? rows.map((m, i) => ({ caption: captionOf(m), path: absolutePathOf(m), absPath: sendable(i), library: libraryOf(m) }))
+          ? rows.map((m, i) => {
+            const caption = captionOf(m)
+            return {
+              token: tokenOf(caption),
+              caption,
+              path: absolutePathOf(m),
+              absPath: sendable(i),
+              library: libraryOf(m),
+            }
+          })
           : rows.map((m, i) => ({ path: absolutePathOf(m), absPath: sendable(i), tag: m.tag, caption: m.caption, library: libraryOf(m) }))
       }
 
@@ -306,17 +317,18 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         if (found.memes.length > 0) {
           recordRecentUrls(found.memes)
           const paths = await preparePaths(found.memes, pathMode, imChannel)
+          // message 排在 hits 之前(issue #80):模型先读到「发图」说明再去读候选 JSON
           return {
             ok: true,
             mode: 'keyword',
             query: found.query,
-            hits: hits(found.memes, paths),
-            tags: found.tags,
             message: '关键词「' + found.query + '」命中 ' + found.memes.length + ' 张' +
               (tag ? '(限在情绪 ' + tag + ' 里)' : '') +
               (packId ? '(限在图库 ' + packId + ' 里)' : '') +
               '。看 caption 贴就发;不满意再 search(换词或加大 limit)。' +
               howToSend + '\n' + lines(found.memes, paths).join('\n'),
+            hits: hits(found.memes, paths),
+            tags: found.tags,
           }
         }
         if (found.reason) return { ok: false, message: found.reason }
@@ -338,15 +350,16 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       }
       recordRecentUrls(candidates)
       const paths = await preparePaths(candidates, pathMode, imChannel)
+      // 同上:hits 放在 message 之后,「发图」说明先于候选 JSON 出现(issue #80)
       return {
         ok: true,
         mode: 'mood',
         mood,
-        hits: hits(candidates, paths),
-        tags,
         message: (keywordMiss ? keywordMiss + '下面按情绪抽:' : '') +
           '情绪 ' + mood + ' 随机 ' + candidates.length + ' 张。看 caption 贴就发;不满意再 search 同一 tag 换一批(可加大 limit)。' +
           howToSend + '\n' + lines(candidates, paths).join('\n'),
+        hits: hits(candidates, paths),
+        tags,
       }
     },
   }))

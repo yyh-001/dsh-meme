@@ -30,7 +30,7 @@ export const DEFAULT_COMPANION_PROMPT = '斗图规则:氛围合适就主动发�
 export const TEXT_MODE_RULE = '发送方式设置为「纯文字」:不要发图片。不要写 [表情: …] 或 [任何描述] 这类方括号标记,不要调用任何图片投递工具,也不要把图片路径贴进回复;想斗图就用文字接梗、吐槽、卖萌。可以用 send_meme 查候选拿描述,但不要真的把图发出去。'
 
 /** 图片模式:在自动行为上强调「必须真发图」,不允许只描述 */
-export const IMAGE_MODE_RULE = '发送方式设置为「图片」:每次用 send_meme 挑好图后都必须把图片真的发出去——Web 聊天把 [表情: 描述] 原样写进回复;IM/QQ 聊天按 send_meme 结果末尾的说明,把候选路径交给对应的图片投递工具。不能只写文字描述、不发图。'
+export const IMAGE_MODE_RULE = '发送方式设置为「图片」:每次用 send_meme 挑好图后都必须把图片真的发出去——Web 聊天把 [表情: 描述] 原样写进回复;IM/QQ 聊天按 send_meme 结果里的「发图」说明,把候选路径交给对应的图片投递工具。不能只写文字描述、不发图。'
 
 /** 主动发图档位规则（用于追加在用户自定义提示词末尾） */
 export const GEAR_OFF_RULE = '主动发图档位:关闭——这一轮不要主动发图,只回文字;只有用户明确要求发表情/发图/斗图时才按上面的发送方式发。'
@@ -225,7 +225,7 @@ export function buildHowToSendHint({
   if (webMode) {
     return chanceNote + imageNote +
       (chanceBlocked ? '发图:只在用户明确要图时,本机 Web 聊天把下面某一行的 [表情: ...] 整段原样写进回复' : '发图:本机 Web 聊天把下面某一行的 [表情: ...] 整段原样写进回复') +
-      '(描述抄候选原文,可加一两句文字,不要加网址;标记里的冒号用半角 :)。候选 JSON 里的 path/library 只是出处信息,用户问「这图哪个库的/文件叫什么」可以引用;Web 发图仍然只写 [表情: 描述],不要把路径贴进回复。' +
+      '(直接原样复制候选行里的 [表情: ...],或 hits[].token 字段的值——不要自己改写里面的描述,不要手动拼;可加一两句文字,不要加网址;标记里的冒号用半角 :)。候选 JSON 里的 path/library 只是出处信息,用户问「这图哪个库的/文件叫什么」可以引用;Web 发图仍然只写 [表情: 描述],不要把路径贴进回复。' +
       '重要——[表情: ...] 标记仅在本机 DSH Web 网页聊天生效:如果当前是 QQ 机器人或其他非 Web 渠道(例如工具表里有 qqbot_send_file,或 @zaofan/dsh-qqbot 等使用 present / [MEDIA:image|...] 富媒体或自有发图工具的渠道),严禁在回复正文里再写 [表情: ...] 标记(否则会在发图后额外输出一行难看的括号描述),直接把挑中候选的 absPath(绝对路径)原样交给当前渠道的发图工具(如 qqbot_send_file 的 file_path)或按渠道富媒体格式发出,正文只写正常聊天文字;若 qqbot_send_file 返回路径白名单拒绝,提示用户在 dsh-qqbot 配置的 sendFile.extraRoots 里加上图库目录(通常是 ~/.dsh/meme-packs)。'
   }
   return chanceNote + imageNote + '用 send + path 发出。'
