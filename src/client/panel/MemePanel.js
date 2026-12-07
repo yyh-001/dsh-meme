@@ -226,6 +226,20 @@ export function MemePanel() {
     } catch (e) { setRootNotice('打开失败') }
   }
 
+  /** issue #82：从图库首页一键直达图片上传弹窗（优先打开「我的收藏」，兼容批量拖拽与 AI 识图）。 */
+  const onQuickUploadImages = async () => {
+    const userPack = packs.find((p) => p.id === 'dsh-meme-user')
+    const targetId = (userPack && userPack.id) || packId || (packs[0] && packs[0].id) || ''
+    if (!targetId) {
+      setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
+      setPackTouched({})
+      setPackDialog('create')
+      return
+    }
+    await onEditPack(targetId)
+    upload.setUploadOpen(true)
+  }
+
   const openPreview = async (row) => {
     const entry = row.entry || {}
     const catalogImages = [
@@ -335,7 +349,14 @@ export function MemePanel() {
   const browseFetch = async (path) => {
     const res = await apiPost({ op: 'browse', path: path || '' })
     if (!res || !res.ok) throw new Error((res && res.error) || '读取失败')
-    return { path: res.path, parent: res.parent, entries: res.entries, breadcrumbs: res.breadcrumbs }
+    return {
+      path: res.path || '',
+      parent: res.parent || '',
+      isDrivesRoot: !!res.isDrivesRoot,
+      drives: Array.isArray(res.drives) ? res.drives : [],
+      entries: Array.isArray(res.entries) ? res.entries : [],
+      breadcrumbs: Array.isArray(res.breadcrumbs) ? res.breadcrumbs : [],
+    }
   }
   const browseTo = async (path) => {
     setBrowseErr('')
@@ -478,6 +499,8 @@ export function MemePanel() {
         })
         : h(LibraryTab, {
           libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef, locale,
+          onQuickUploadImages,
+          onGoSettings: () => setPanelTab('settings'),
           onOpenCreatePack: () => {
             setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
             setPackTouched({})
@@ -528,7 +551,7 @@ export function MemePanel() {
     h(PackPreviewModal, { previewPack, onClose: () => setPreviewPack(null) }),
     h(ConfirmDialog, { confirmBox, onClose: () => setConfirmBox(null) }),
     h(DirBrowserModal, {
-      open: browseOpen, browseList, browseErr,
+      open: browseOpen, browseList, browseErr, locale,
       onBrowseTo: browseTo, onSelect: (path) => settings.onSavePacksDir(path), onClose: () => setBrowseOpen(false),
     }),
   )

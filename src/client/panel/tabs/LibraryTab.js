@@ -14,8 +14,10 @@ export function LibraryTab({
   remoteBusy,
   importFileRef,
   locale = 'zh',
+  onQuickUploadImages,
   onOpenCreatePack,
   onImportPack,
+  onGoSettings,
   onExportPack,
   onOpenSubmitPack,
   onEditPack,
@@ -36,8 +38,35 @@ export function LibraryTab({
 
   return h(React.Fragment, null,
     h('div', { className: 'row', style: { width: '100%' } },
-      h('button', { className: 'btn-primary', disabled: packSaving, onClick: onOpenCreatePack }, t('library.createPack')),
-      h('button', { disabled: uploading, onClick: () => importFileRef.current && importFileRef.current.click() }, t('library.importPack')),
+      onQuickUploadImages
+        ? h('button', {
+          type: 'button',
+          className: 'btn-primary',
+          disabled: packSaving || uploading,
+          onClick: onQuickUploadImages,
+        }, t('library.uploadImages'))
+        : null,
+      h('button', {
+        type: 'button',
+        className: onQuickUploadImages ? '' : 'btn-primary',
+        disabled: packSaving,
+        onClick: onOpenCreatePack,
+      }, t('library.createPack')),
+      h('button', {
+        type: 'button',
+        disabled: uploading,
+        onClick: () => importFileRef.current && importFileRef.current.click(),
+      }, t('library.importPack')),
+    ),
+    h('div', { className: 'mm-quick-guide', 'data-quick-guide': '1' },
+      h('span', { className: 'mm-quick-guide-text' }, t('library.quickGuide')),
+      onGoSettings
+        ? h('button', {
+          type: 'button',
+          className: 'mm-quick-guide-link',
+          onClick: onGoSettings,
+        }, t('library.goSettings'))
+        : null,
     ),
     h('input', {
       ref: importFileRef,

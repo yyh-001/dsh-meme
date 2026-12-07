@@ -247,6 +247,12 @@ export const PANEL_CSS = [
   '.mk-preview::-webkit-scrollbar-track,.mm-dir-list::-webkit-scrollbar-track,.meme-panel .pack-dd-menu::-webkit-scrollbar-track{background:transparent}',
   '.mk-preview::-webkit-scrollbar-thumb,.mm-dir-list::-webkit-scrollbar-thumb,.meme-panel .pack-dd-menu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}',
 
+  // Library quick-start guide bar (issue #82)
+  '.mm-quick-guide{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;box-sizing:border-box;padding:8px 11px;border-radius:10px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent);font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+  '.mm-quick-guide-text{flex:1 1 240px;min-width:0}',
+  '.meme-panel .mm-quick-guide-link{flex:none;padding:3px 9px;font-size:11.5px;border-radius:999px;border-color:var(--mm-brand-border);background:var(--mm-brand-softer);color:var(--dsw-alias-brand-primary)}',
+  '.meme-panel .mm-quick-guide-link:hover:not(:disabled){background:var(--mm-brand-soft);border-color:var(--dsw-alias-brand-primary)}',
+
   // Footer
   '.meme-panel .meme-footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}',
   '.meme-panel .meme-footer a{color:var(--dsw-alias-brand-primary);text-decoration:none;white-space:nowrap}',

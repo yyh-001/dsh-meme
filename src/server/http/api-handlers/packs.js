@@ -14,6 +14,32 @@ import { dshHome, enabledPackIds, isPackDir, packDeleteDir } from '../../storage
 import { runInTransaction } from '../../storage/sqlite-store.js'
 import { unzipStore } from '../../storage/zip.js'
 
+/** Windows 虚拟「此电脑 / 驱动器列表」哨兵路径（issue #83）。 */
+export const DRIVES_ROOT = '__drives__'
+
+/**
+ * 枚举 Windows 本机已挂载磁盘根目录（A:\–Z:\），跳过不可访问盘符（如空光驱）。
+ * @param {(p: string) => boolean} [probeExists]
+ * @returns {string[]}
+ */
+export function listWindowsDrives(probeExists = existsSync) {
+  const drives = []
+  for (let code = 65; code <= 90; code++) {
+    const root = String.fromCharCode(code) + ':\\'
+    try {
+      if (probeExists(root)) drives.push(root)
+    } catch { /* 忽略不可读取/未就绪盘符 */ }
+  }
+  return drives
+}
+
+/** 归一化目录输入：Windows 下把裸盘符 `D:` 补成 `D:\`，避免 resolve("D:") 落到 D 盘当前工作目录。 */
+function normalizeDirInput(raw, isWin) {
+  const trimmed = String(raw || '').trim()
+  if (isWin && /^[A-Za-z]:$/.test(trimmed)) return trimmed + '\\'
+  return trimmed
+}
+
 export function createPackHandlers(deps) {
   const {
     registry,
@@ -83,8 +109,9 @@ export function createPackHandlers(deps) {
     },
 
     setPacksDir(body) {
-      const dir = String(body.packsDir || '').trim()
-      if (!dir) throw new Error('目录不能为空')
+      const isWin = (deps.platform || process.platform) === 'win32'
+      const dir = normalizeDirInput(body.packsDir, isWin)
+      if (!dir || dir === DRIVES_ROOT) throw new Error('目录不能为空')
       if (isPackDir(dir)) {
         throw new Error('这个目录本身就是一个图库(里面有 index.db),请选它的上级目录;否则新装的图库会嵌在它里面')
       }
@@ -214,7 +241,27 @@ export function createPackHandlers(deps) {
     },
 
     browse(body) {
-      let dir = resolve(String(body.path || '').trim() || packsDirNow())
+      const isWin = (deps.platform || process.platform) === 'win32'
+      const drives = isWin
+        ? (typeof deps.listDrives === 'function' ? deps.listDrives() : listWindowsDrives())
+        : []
+      const rawInput = String((body && body.path) || '').trim()
+
+      // issue #83：Windows 支持退回虚拟「此电脑」视图，列出全部可用盘符（C:\、D:\、E:\…）
+      if (isWin && rawInput === DRIVES_ROOT) {
+        return {
+          ok: true,
+          path: '',
+          isDrivesRoot: true,
+          parent: '',
+          drives,
+          entries: drives.map((d) => ({ name: d, path: d, isDrive: true })),
+          breadcrumbs: [{ name: '此电脑', path: DRIVES_ROOT }],
+        }
+      }
+
+      const normalizedInput = normalizeDirInput(rawInput, isWin)
+      let dir = resolve(normalizedInput || packsDirNow())
       if (!existsSync(dir)) dir = dshHome()
       const entries = readdirSync(dir, { withFileTypes: true })
         .filter((e) => e.isDirectory())
@@ -227,10 +274,16 @@ export function createPackHandlers(deps) {
         if (cur === parent) break
         cur = parent
       }
+      if (isWin && drives.length > 0) {
+        crumbs.unshift({ name: '此电脑', path: DRIVES_ROOT })
+      }
+      const atRoot = dirname(dir) === dir
       return {
         ok: true,
         path: dir,
-        parent: dirname(dir) === dir ? '' : dirname(dir),
+        isDrivesRoot: false,
+        parent: atRoot ? (isWin && drives.length > 0 ? DRIVES_ROOT : '') : dirname(dir),
+        drives,
         entries,
         breadcrumbs: crumbs,
       }

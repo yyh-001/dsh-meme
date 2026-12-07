@@ -211,8 +211,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "picker.pin": "收藏",
         "picker.unpin": "取消收藏",
         "picker.pinHint": "悬停点 ★、Alt+点击或按 P 收藏",
+        "library.uploadImages": "上传图片",
         "library.createPack": "新建图包库",
-        "library.importPack": "导入图库",
+        "library.importPack": "导入图库 (ZIP)",
+        "library.quickGuide": "传图入库：点「上传图片」支持拖拽多图 + AI 自动识图，或在聊天发图说「把这张图入库」；发图：点输入框旁 😊 手动发，AI 也会按聊天气氛自动斗图。",
+        "library.goSettings": "调整主动发图 →",
         "library.empty": "还没有图库",
         "library.export": "导出",
         "library.submit": "投稿",
@@ -321,6 +324,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "settings.diagnostics.fallbackNotice": "无法自动写入剪贴板，请在弹窗中手动复制脱敏诊断报告",
         "settings.diagnostics.modalTitle": "脱敏诊断报告",
         "settings.diagnostics.hint": "自动脱敏用户路径与密钥，提交 issue 排障时可直接粘贴",
+        "dir.title": "选择表情包目录",
+        "dir.up": "⬆ 上一级",
+        "dir.thisPc": "此电脑",
+        "dir.thisPcHint": "此电脑（请选择磁盘）",
+        "dir.drives": "磁盘：",
+        "dir.empty": "(空目录)",
+        "dir.useDir": "使用此目录",
         "footer.like": "觉得好用？",
         "footer.star": "⭐ 去 GitHub 点个 Star",
         "footer.feedback": "💬 反馈建议 / 提 issue",
@@ -357,8 +367,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "picker.pin": "Pin",
         "picker.unpin": "Unpin",
         "picker.pinHint": "Hover ★, Alt+Click, or press P to pin",
+        "library.uploadImages": "Upload Images",
         "library.createPack": "New Pack",
-        "library.importPack": "Import ZIP",
+        "library.importPack": "Import Pack (ZIP)",
+        "library.quickGuide": 'Add stickers: click "Upload Images" for drag-and-drop batch AI tagging, or send an image in chat and ask to save it. Click 😊 to send manually, or tune AI auto-memes in Settings.',
+        "library.goSettings": "Auto-Meme Settings →",
         "library.empty": "No packs yet",
         "library.export": "Export",
         "library.submit": "Submit",
@@ -467,6 +480,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "settings.diagnostics.fallbackNotice": "Clipboard unavailable; please copy the redacted report from the dialog",
         "settings.diagnostics.modalTitle": "Redacted Diagnostics Report",
         "settings.diagnostics.hint": "Paths and secrets are redacted automatically for safe issue reporting",
+        "dir.title": "Select Packs Directory",
+        "dir.up": "⬆ Up",
+        "dir.thisPc": "This PC",
+        "dir.thisPcHint": "This PC (select a drive)",
+        "dir.drives": "Drives:",
+        "dir.empty": "(Empty folder)",
+        "dir.useDir": "Use This Folder",
         "footer.like": "Enjoying dsh-meme?",
         "footer.star": "⭐ Star on GitHub",
         "footer.feedback": "💬 Feedback / Issue",
@@ -1106,6 +1126,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".mk-preview::-webkit-scrollbar,.mm-dir-list::-webkit-scrollbar,.meme-panel .pack-dd-menu::-webkit-scrollbar{width:6px;height:6px}",
       ".mk-preview::-webkit-scrollbar-track,.mm-dir-list::-webkit-scrollbar-track,.meme-panel .pack-dd-menu::-webkit-scrollbar-track{background:transparent}",
       ".mk-preview::-webkit-scrollbar-thumb,.mm-dir-list::-webkit-scrollbar-thumb,.meme-panel .pack-dd-menu::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}",
+      // Library quick-start guide bar (issue #82)
+      ".mm-quick-guide{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;box-sizing:border-box;padding:8px 11px;border-radius:10px;background:var(--mm-subtle-bg);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent);font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
+      ".mm-quick-guide-text{flex:1 1 240px;min-width:0}",
+      ".meme-panel .mm-quick-guide-link{flex:none;padding:3px 9px;font-size:11.5px;border-radius:999px;border-color:var(--mm-brand-border);background:var(--mm-brand-softer);color:var(--dsw-alias-brand-primary)}",
+      ".meme-panel .mm-quick-guide-link:hover:not(:disabled){background:var(--mm-brand-soft);border-color:var(--dsw-alias-brand-primary)}",
       // Footer
       ".meme-panel .meme-footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".meme-panel .meme-footer a{color:var(--dsw-alias-brand-primary);text-decoration:none;white-space:nowrap}",
@@ -4545,30 +4570,70 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
     }
 
     // src/client/panel/components/DirBrowserModal.js
-    function DirBrowserModal({ open, browseList, browseErr, onBrowseTo, onSelect, onClose }) {
+    function DirBrowserModal({
+      open,
+      browseList,
+      browseErr,
+      locale = "zh",
+      onBrowseTo,
+      onSelect,
+      onClose
+    }) {
       if (!open || !browseList) return null;
       const h = react_default.createElement;
+      const t = createTranslator(locale);
+      const isDrivesRoot = !!browseList.isDrivesRoot;
+      const drives = Array.isArray(browseList.drives) ? browseList.drives : [];
+      const curPath = String(browseList.path || "");
+      const curDrivePrefix = curPath.slice(0, 3).toUpperCase();
+      const canSelect = !isDrivesRoot && !!curPath;
       return h(Modal, {
-        title: "选择表情包目录",
-        style: { width: 420 },
+        title: t("dir.title"),
+        style: { width: 440 },
         onClose,
         children: [
-          h("div", { key: "path", className: "total", style: { wordBreak: "break-all" } }, browseList.path),
+          h(
+            "div",
+            { key: "path", className: "total", style: { wordBreak: "break-all" } },
+            isDrivesRoot ? t("dir.thisPcHint") : curPath
+          ),
+          drives.length > 0 ? h(
+            "div",
+            {
+              key: "drives",
+              className: "row",
+              "data-dir-drives": "1",
+              style: { flexWrap: "wrap", gap: 4, alignItems: "center" }
+            },
+            h("span", { style: { fontSize: 11, color: "var(--dsw-alias-label-secondary)" } }, t("dir.drives")),
+            drives.map((d) => {
+              const active = !isDrivesRoot && curDrivePrefix === String(d).slice(0, 3).toUpperCase();
+              return h("button", {
+                key: d,
+                type: "button",
+                className: active ? "btn-primary" : "",
+                onClick: () => onBrowseTo(d),
+                style: { padding: "2px 8px", fontSize: 12 }
+              }, "💾 " + d);
+            })
+          ) : null,
           h(
             "div",
             { key: "crumbs", className: "row", style: { flexWrap: "wrap", gap: 4 } },
             h("button", {
+              type: "button",
               onClick: () => {
                 if (browseList.parent) onBrowseTo(browseList.parent);
               },
               disabled: !browseList.parent,
               style: { padding: "3px 8px", fontSize: 12 }
-            }, "⬆ 上一级"),
-            (browseList.breadcrumbs || []).map((c, i) => h(
-              "button",
-              { key: c.path, onClick: () => onBrowseTo(c.path), style: { padding: "3px 8px", fontSize: 12 } },
-              (i === 0 ? "🏠 " : "") + c.name
-            ))
+            }, t("dir.up")),
+            (browseList.breadcrumbs || []).map((c, i) => h("button", {
+              key: c.path,
+              type: "button",
+              onClick: () => onBrowseTo(c.path),
+              style: { padding: "3px 8px", fontSize: 12 }
+            }, (i === 0 ? c.path === "__drives__" ? "💻 " : "🏠 " : "") + (c.path === "__drives__" ? t("dir.thisPc") : c.name)))
           ),
           h(
             "div",
@@ -4576,24 +4641,27 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               key: "entries",
               className: "mm-dir-list"
             },
-            (browseList.entries || []).length === 0 ? h("div", { className: "empty" }, "(空目录)") : (browseList.entries || []).map((e) => h(
-              "button",
-              { key: e.path, onClick: () => onBrowseTo(e.path) },
-              "📁 " + e.name
-            ))
+            (browseList.entries || []).length === 0 ? h("div", { className: "empty" }, t("dir.empty")) : (browseList.entries || []).map((e) => h("button", {
+              key: e.path,
+              type: "button",
+              onClick: () => onBrowseTo(e.path)
+            }, (e.isDrive ? "💾 " : "📁 ") + e.name))
           ),
           browseErr ? h("div", { key: "err", className: "notice" }, browseErr) : null,
           h(
             "div",
             { key: "acts", className: "modal-acts" },
-            h("button", { onClick: onClose }, "取消"),
+            h("button", { type: "button", onClick: onClose }, t("common.cancel")),
             h("button", {
+              type: "button",
               className: "btn-primary",
+              disabled: !canSelect,
               onClick: () => {
-                onSelect(browseList.path);
+                if (!canSelect) return;
+                onSelect(curPath);
                 onClose();
               }
-            }, "使用此目录")
+            }, t("dir.useDir"))
           )
         ]
       });
@@ -4901,8 +4969,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       remoteBusy,
       importFileRef,
       locale = "zh",
+      onQuickUploadImages,
       onOpenCreatePack,
       onImportPack,
+      onGoSettings,
       onExportPack,
       onOpenSubmitPack,
       onEditPack,
@@ -4923,8 +4993,33 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         h(
           "div",
           { className: "row", style: { width: "100%" } },
-          h("button", { className: "btn-primary", disabled: packSaving, onClick: onOpenCreatePack }, t("library.createPack")),
-          h("button", { disabled: uploading, onClick: () => importFileRef.current && importFileRef.current.click() }, t("library.importPack"))
+          onQuickUploadImages ? h("button", {
+            type: "button",
+            className: "btn-primary",
+            disabled: packSaving || uploading,
+            onClick: onQuickUploadImages
+          }, t("library.uploadImages")) : null,
+          h("button", {
+            type: "button",
+            className: onQuickUploadImages ? "" : "btn-primary",
+            disabled: packSaving,
+            onClick: onOpenCreatePack
+          }, t("library.createPack")),
+          h("button", {
+            type: "button",
+            disabled: uploading,
+            onClick: () => importFileRef.current && importFileRef.current.click()
+          }, t("library.importPack"))
+        ),
+        h(
+          "div",
+          { className: "mm-quick-guide", "data-quick-guide": "1" },
+          h("span", { className: "mm-quick-guide-text" }, t("library.quickGuide")),
+          onGoSettings ? h("button", {
+            type: "button",
+            className: "mm-quick-guide-link",
+            onClick: onGoSettings
+          }, t("library.goSettings")) : null
         ),
         h("input", {
           ref: importFileRef,
@@ -6730,6 +6825,18 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           setRootNotice("打开失败");
         }
       };
+      const onQuickUploadImages = async () => {
+        const userPack = packs.find((p) => p.id === "dsh-meme-user");
+        const targetId = userPack && userPack.id || packId || packs[0] && packs[0].id || "";
+        if (!targetId) {
+          setPackDraft({ id: "pack-" + Date.now().toString(36), name: "", description: "" });
+          setPackTouched({});
+          setPackDialog("create");
+          return;
+        }
+        await onEditPack(targetId);
+        upload.setUploadOpen(true);
+      };
       const openPreview = async (row) => {
         const entry = row.entry || {};
         const catalogImages = [
@@ -6845,7 +6952,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const browseFetch = async (path) => {
         const res = await apiPost({ op: "browse", path: path || "" });
         if (!res || !res.ok) throw new Error(res && res.error || "读取失败");
-        return { path: res.path, parent: res.parent, entries: res.entries, breadcrumbs: res.breadcrumbs };
+        return {
+          path: res.path || "",
+          parent: res.parent || "",
+          isDrivesRoot: !!res.isDrivesRoot,
+          drives: Array.isArray(res.drives) ? res.drives : [],
+          entries: Array.isArray(res.entries) ? res.entries : [],
+          breadcrumbs: Array.isArray(res.breadcrumbs) ? res.breadcrumbs : []
+        };
       };
       const browseTo = async (path) => {
         setBrowseErr("");
@@ -7044,6 +7158,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             remoteBusy,
             importFileRef,
             locale,
+            onQuickUploadImages,
+            onGoSettings: () => setPanelTab("settings"),
             onOpenCreatePack: () => {
               setPackDraft({ id: "pack-" + Date.now().toString(36), name: "", description: "" });
               setPackTouched({});
@@ -7118,6 +7234,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           open: browseOpen,
           browseList,
           browseErr,
+          locale,
           onBrowseTo: browseTo,
           onSelect: (path) => settings.onSavePacksDir(path),
           onClose: () => setBrowseOpen(false)

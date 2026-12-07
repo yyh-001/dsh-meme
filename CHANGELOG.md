@@ -27,6 +27,11 @@ A major architecture, retrieval, UI/UX, and curation milestone building on `v0.1
   - Hardened ZIP bomb bounds/offset validation, SSRF private-IP/redirect blocking, LAN admin-only operation gating (`LAN_ADMIN_ONLY_OPS`), `adminDb` cleanup on plugin unload, and fixed `panel.html` `sel.innerHTML` XSS.
   - Removed obsolete `cordis/` and `entry/` directories; added `.gitattributes` (LF) and GitHub Actions CI (`ci.yml` on Node 22 & 24).
   - Updated default click-to-send behavior (`pickerAttachImage` defaults to `false`, sending `[表情: caption]` marker unless raw-image attachment is explicitly enabled).
+- **Issue Fixes (#82, #83, #84, #86)**
+  - **#84**: Cleaned timestamp/digit/hash noise out of `file_name` matching, enforced ASCII word-boundary matching (preventing `ai` from matching `tag=daily` / `maid` and `37` from matching timestamp filenames), and tightened long-phrase bigram & synonym anchor thresholds.
+  - **#83**: Enabled Windows multi-drive navigation in `browse` API & `DirBrowserModal` (drive quick-switch bar, virtual `此电脑 / This PC` root above drive roots, bare drive normalization `D:` → `D:\`).
+  - **#86**: Hardened non-Web / QQBot prompt & tool instructions across all proactive gears (`off`/`auto`/`active`/`always`) to prevent `[表情: ...]` marker leakage in QQBot / `@zaofan/dsh-qqbot`, and added read-only `dshMeme.resolveCaption()` for zero-coupling outbound extensions.
+  - **#82**: Added a direct **Upload Images** primary button and concise quick-start / auto-meme settings shortcut on the Library tab, and clarified `Import Pack (ZIP)`.
 
 ## [0.1.86] - 2026-11-23
 
