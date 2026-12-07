@@ -16,10 +16,14 @@ export const COMPANION_SECTION_NAME = 'dsh-expression:companion'
  */
 export const COMPANION_SECTION_ORDER = 10200
 
+/** 非 Web / QQ 机器人渠道通用防泄露规则（issue #86）：防止模型在已发图后又把 `[表情: ...]` 抄进 QQ 正文。 */
+export const NON_WEB_MARKER_GUARD =
+  'QQ 机器人或其他非 Web 渠道(工具表里有 qqbot_send_file,或当前渠道另有发图/富媒体规则如 present / [MEDIA:image|...]):严禁在回复正文写 [表情: ...] 标记(非 Web 渠道不会渲染该标记,只会原样露出描述文字),把候选 absPath 原样传给对应发图工具(如 qqbot_send_file 的 file_path)或按渠道富媒体格式发出,正文只写普通文字'
+
 // 陪伴模式提示词:模型主动斗图。设置页可编辑覆盖(settings.companionPrompt)。
 export const DEFAULT_COMPANION_PROMPT = '斗图规则:氛围合适就主动发一张表情包,不用等用户开口;对方说正事时克制。\n' +
-  '- 先调 send_meme 拿候选,[表情: 描述] 必须抄候选原文,别自己编;标记里的冒号用半角英文冒号 :(别写成全角「：」);\n' +
-  '- QQ 官方机器人(工具表里有 qqbot_send_file):不要写标记,把候选 absPath 原样传给 file_path;\n' +
+  '- 先调 send_meme 拿候选,仅在本机 Web 聊天把 [表情: 描述] 原样写进回复(必须抄候选原文,别自己编;标记里的冒号用半角英文冒号 :,别写成全角「：」);\n' +
+  '- ' + NON_WEB_MARKER_GUARD + ';\n' +
   '- 发完简短,让图自己说话,不啰嗦不复述。'
 
 /** 纯文字模式:默认提示词里教模型写 [表情:] 标记的规则要压掉,否则前端仍会配图 */
@@ -91,7 +95,7 @@ export function gearPrompt(gear, channel = null, deliveryOf = imDeliveryToolOf) 
       '- 只有用户明确要求发表情/发图/斗图时才发:先调 send_meme 拿候选;\n' +
       (channel
         ? '- 把候选 path 交给 ' + delivery.name + ' 发 ' + label + ' 原生图片,正文不要写标记/路径。\n'
-        : '- 把候选的 [表情: 描述] 写进回复。\n')
+        : '- 仅在本机 Web 聊天把候选的 [表情: 描述] 写进回复;' + NON_WEB_MARKER_GUARD + '。\n')
   }
   if (gear === 'active') {
     return '斗图规则:活跃模式,发图比平时更频繁:\n' +
@@ -99,7 +103,7 @@ export function gearPrompt(gear, channel = null, deliveryOf = imDeliveryToolOf) 
       '- 先调 send_meme 挑一张贴合当前气氛的图,' +
       (channel
         ? '把候选 path 交给 ' + delivery.name + ' 发 ' + label + ' 原生图片,正文只写普通文字。\n'
-        : '把候选的 [表情: 描述] 原样写进回复。\n') +
+        : '仅在本机 Web 聊天把候选的 [表情: 描述] 原样写进回复;' + NON_WEB_MARKER_GUARD + '。\n') +
       '- 只有对方明确在说正事/严肃话题时才克制。'
   }
   if (gear === 'always') {
@@ -107,7 +111,7 @@ export function gearPrompt(gear, channel = null, deliveryOf = imDeliveryToolOf) 
       '- 先调 send_meme 挑一张贴合当前气氛的图;\n' +
       (channel
         ? '- 把候选 path 交给 ' + delivery.name + ' 发 ' + label + ' 原生图片,正文只写普通文字。\n'
-        : '- 把候选的 [表情: 描述] 原样写进回复。\n') +
+        : '- 仅在本机 Web 聊天把候选的 [表情: 描述] 原样写进回复;' + NON_WEB_MARKER_GUARD + '。\n') +
       '- 不要只写文字描述;只有 send_meme 报错或没有任何候选时才允许只回文字。'
   }
   return channel ? imCompanionPrompt(channel, deliveryOf) : DEFAULT_COMPANION_PROMPT
@@ -220,9 +224,9 @@ export function buildHowToSendHint({
   }
   if (webMode) {
     return chanceNote + imageNote +
-      (chanceBlocked ? '发图:只在用户明确要图时,把下面某一行的 [表情: ...] 整段原样写进回复' : '发图:把下面某一行的 [表情: ...] 整段原样写进回复') +
-      '(描述抄候选原文,可加一两句文字,不要加网址;标记里的冒号用半角 :)。候选 JSON 里的 path/library 只是出处信息,用户问「这图哪个库的/文件叫什么」可以引用;发图仍然只写 [表情: 描述],不要把路径贴进回复。' +
-      '如果本会话的工具表里有 qqbot_send_file(QQ 官方机器人的 dsh-qqbot 插件),说明当前是 QQ 机器人会话:此时不要写 [表情: ...] 标记,把挑中候选的 absPath(绝对路径)原样传给 qqbot_send_file 的 file_path 参数发出,正文只写普通文字、不要贴路径;若它返回路径白名单拒绝,提示用户在 dsh-qqbot 配置的 sendFile.extraRoots 里加上图库目录(通常是 ~/.dsh/meme-packs)。'
+      (chanceBlocked ? '发图:只在用户明确要图时,本机 Web 聊天把下面某一行的 [表情: ...] 整段原样写进回复' : '发图:本机 Web 聊天把下面某一行的 [表情: ...] 整段原样写进回复') +
+      '(描述抄候选原文,可加一两句文字,不要加网址;标记里的冒号用半角 :)。候选 JSON 里的 path/library 只是出处信息,用户问「这图哪个库的/文件叫什么」可以引用;Web 发图仍然只写 [表情: 描述],不要把路径贴进回复。' +
+      '重要——[表情: ...] 标记仅在本机 DSH Web 网页聊天生效:如果当前是 QQ 机器人或其他非 Web 渠道(例如工具表里有 qqbot_send_file,或 @zaofan/dsh-qqbot 等使用 present / [MEDIA:image|...] 富媒体或自有发图工具的渠道),严禁在回复正文里再写 [表情: ...] 标记(否则会在发图后额外输出一行难看的括号描述),直接把挑中候选的 absPath(绝对路径)原样交给当前渠道的发图工具(如 qqbot_send_file 的 file_path)或按渠道富媒体格式发出,正文只写正常聊天文字;若 qqbot_send_file 返回路径白名单拒绝,提示用户在 dsh-qqbot 配置的 sendFile.extraRoots 里加上图库目录(通常是 ~/.dsh/meme-packs)。'
   }
   return chanceNote + imageNote + '用 send + path 发出。'
 }

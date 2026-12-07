@@ -151,6 +151,8 @@ For [dsh-qqbot](https://github.com/tencent-connect/dsh-qqbot) sessions, candidat
 
 Replace `C:\Users\<you>` with `~` on Linux/macOS; include the bundled pack's path too.
 
+If you use the community [`@zaofan/dsh-qqbot`](https://github.com/zaofan-make/dsh-qqbot) plugin, `dsh-meme` instructs the model not to emit raw `[表情: ...]` markers in QQ replies. To combine text and a sticker into a single QQ message bubble without coupling either core plugin, add a tiny outbound extension under `<dataRoot>/.qqbot-extensions/outbound/` that calls `ctx.get('dshMeme').resolveCaption(...)` and rewrites `[表情: ...]` into `[MEDIA:image|<absPath>]`.
+
 </details>
 
 ### Read-only meme service for other plugins

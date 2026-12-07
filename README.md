@@ -151,6 +151,8 @@ meme_update path="C:\Users\<你>\.dsh\meme-packs\work\a.jpg" caption="加班到�
 
 `C:\Users\<你>` 在 Linux/macOS 换成 `~`；图库放哪就加哪个目录，内置图库路径也要加。
 
+如果使用的是社区插件 [`@zaofan/dsh-qqbot`](https://github.com/zaofan-make/dsh-qqbot)，`dsh-meme` 会在提示词与工具结果中禁止模型在 QQ 回复正文残留 `[表情: ...]` 括号描述；若希望把文字回复与表情图合并为**同一条 QQ 消息**，可按 `@zaofan/dsh-qqbot` 扩展契约在 `<dataRoot>/.qqbot-extensions/outbound/` 放一个轻量出站扩展，调用只读服务 `ctx.get('dshMeme').resolveCaption(...)` 将 `[表情: ...]` 改写为 `[MEDIA:image|<absPath>]`。
+
 </details>
 
 ### 给其它插件的只读服务

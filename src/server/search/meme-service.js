@@ -86,6 +86,36 @@ export function createMemeService({ sampler }) {
       }
       return pickFailure(q ? `没找到「${q}」相关的图` : '没有打开的图库')
     },
+
+    /**
+     * 将 `[表情: 描述]` 标记或纯描述解析为绝对磁盘路径（只读，供 QQBot 出站扩展等图文合流改写使用，issue #86）。
+     * 优先在已启用图库中做精确描述匹配，未精确命中时按归一化文本与检索兜底。
+     */
+    resolveCaption(captionOrMarker, { packId = '' } = {}) {
+      const raw = String(captionOrMarker || '').trim()
+      if (!raw) return pickFailure('缺少表情描述')
+      const markerMatch = /^\[表情\s*[:：]\s*(.+?)\s*\]$/.exec(raw)
+      const target = (markerMatch ? markerMatch[1] : raw).trim()
+      if (!target) return pickFailure('缺少表情描述')
+      const norm = (s) => String(s || '').trim().toLowerCase().replace(/[\s,，。！？、;；:：()（）“”"'【】\[\]]+/g, '')
+      const targetNorm = norm(target)
+      const found = service.search({ query: target, limit: 12, packId })
+      if (found.memes.length > 0) {
+        const exact = found.memes.find((m) => String(m.caption || '').trim() === target)
+          || found.memes.find((m) => norm(m.caption) === targetNorm)
+          || found.memes[0]
+        return {
+          ok: true,
+          path: exact.path,
+          tag: exact.tag,
+          caption: exact.caption,
+          keywords: exact.keywords,
+          pack: exact.pack,
+          packName: exact.packName,
+        }
+      }
+      return pickFailure(`没找到描述为「${target}」的图`)
+    },
   }
 
   return Object.freeze(service)
