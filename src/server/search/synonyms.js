@@ -196,12 +196,20 @@ export function expandSynonyms(token) {
   const direct = SYNONYM_MAP.get(key)
   if (direct) return direct
   // 复合短语兜底（如「早安呀」「太社恐了」「笑死我了」）：命中包含的 2+ 字口语锚点
+  // issue #84：限制锚点至少覆盖短语 40%（如 2 字锚点仅匹配 ≤5 字口语短语），
+  // 避免 8 字技术长句「工作区写入被拒了」被「工作」误扩成加班/打工；纯 ASCII 锚点要求词边界。
   if (key.length >= 3) {
     const out = []
     const seen = new Set([key])
     for (const [anchor, targets] of SYNONYM_MAP) {
       if (anchor.length < 2 || anchor.length >= key.length) continue
-      if (!key.includes(anchor)) continue
+      if (anchor.length * 5 < key.length * 2) continue
+      if (/^[a-z0-9]+$/.test(anchor)) {
+        const re = new RegExp('(?<![a-z0-9])' + anchor + '(?![a-z0-9])')
+        if (!re.test(key)) continue
+      } else if (!key.includes(anchor)) {
+        continue
+      }
       if (!seen.has(anchor)) {
         seen.add(anchor)
         out.push(anchor)

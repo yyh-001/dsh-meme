@@ -22,6 +22,63 @@ export const FIELD_WEIGHTS = Object.freeze({
 export const SYNONYM_WEIGHT = 0.55
 export const BIGRAM_WEIGHT = 0.35
 
+const PURE_ASCII_WORD_RE = /^[a-z0-9]+$/
+const PURE_DIGITS_RE = /^\d+$/
+const SHORT_NUMBER_TOKEN_RE = /^\d{1,2}$/
+const IMAGE_EXT_RE = /\.(?:jpe?g|png|gif|webp|bmp|avif|svg)$/i
+const HEX_HASH_RE = /^[0-9a-f]{8,}$/
+const GENERIC_UPLOAD_NUM_RE = /^(?:img|image|pic|photo|tmp|temp|file|sticker|meme|emote|qq|wx|wechat|screenshot|unnamed)\d+$/
+
+function isAsciiAlnumCode(code) {
+  return (code >= 48 && code <= 57) || (code >= 97 && code <= 122)
+}
+
+/**
+ * 清洗文件名用于检索（issue #84）：
+ * 剥离扩展名，剔除时间戳（如 `1795444058263_667`）、纯数字编号、长十六进制哈希与无意义上传前缀，
+ * 保留有语义的中英文词段（如 `cat-fury.jpg` → `cat fury`、`nebula.png` → `nebula`）。
+ */
+export function cleanFileNameForSearch(fileName) {
+  const stem = String(fileName || '').trim().toLowerCase().replace(IMAGE_EXT_RE, '')
+  if (!stem) return ''
+  const rawParts = stem.split(/[\s._\-()[\]+]+/).filter(Boolean)
+  const kept = []
+  for (const part of rawParts) {
+    if (PURE_DIGITS_RE.test(part)) continue
+    if (HEX_HASH_RE.test(part)) continue
+    if (GENERIC_UPLOAD_NUM_RE.test(part)) continue
+    const cleaned = part.replace(/\d{3,}/g, ' ').trim()
+    if (!cleaned) continue
+    for (const sub of cleaned.split(/\s+/)) {
+      if (!sub || PURE_DIGITS_RE.test(sub)) continue
+      if (sub.length === 1 && /^[a-z]$/.test(sub)) continue
+      kept.push(sub)
+    }
+  }
+  return kept.join(' ')
+}
+
+/**
+ * 字段匹配（issue #84）：
+ * 纯 ASCII 字母/数字词元（如 `ai`、`37`、`cat`、`666`）强制要求 ASCII 词边界，
+ * 避免 `ai` 误中 `daily`/`maid`/`wait`、`37` 误中 `5837`；中文与混合词元保持子串匹配。
+ */
+export function fieldContains(text, term) {
+  if (!text || !term) return false
+  if (!PURE_ASCII_WORD_RE.test(term)) return text.includes(term)
+  let from = 0
+  const len = term.length
+  while (from <= text.length - len) {
+    const idx = text.indexOf(term, from)
+    if (idx < 0) return false
+    const beforeOk = idx === 0 || !isAsciiAlnumCode(text.charCodeAt(idx - 1))
+    const afterOk = idx + len >= text.length || !isAsciiAlnumCode(text.charCodeAt(idx + len))
+    if (beforeOk && afterOk) return true
+    from = idx + 1
+  }
+  return false
+}
+
 /** 关键词分词：空格/逗号/顿号/斜杠分隔，小写去重。 */
 export function keywordTokens(query) {
   const raw = String(query || '').trim().toLowerCase()
@@ -58,6 +115,7 @@ export function buildRowFields(row, denoisedKeywords) {
   const tag = String((row && row.tag) || '').toLowerCase()
   const caption = String((row && row.caption) || '').toLowerCase()
   const fileName = String((row && row.file_name) || '').toLowerCase()
+  const fileNameClean = cleanFileNameForSearch(fileName)
   const useWhen = String((row && row.use_when) || '').toLowerCase()
   const ocrText = String((row && row.ocr_text) || '').toLowerCase()
   const rawKeywords = Array.isArray(row && row.keywords)
@@ -68,11 +126,12 @@ export function buildRowFields(row, denoisedKeywords) {
   const kwList = keywordWords(effectiveKeywords)
   const keywordTokenSet = new Set(kwList)
   const extraHay = (useWhen ? ' ' + useWhen : '') + (ocrText ? ' ' + ocrText : '')
-  const hay = (tag + ' ' + caption + ' ' + keywords + ' ' + fileName + extraHay).trim()
+  const hay = (tag + ' ' + caption + ' ' + keywords + ' ' + fileNameClean + extraHay).trim()
   return {
     tag,
     caption,
     fileName,
+    fileNameClean,
     useWhen,
     ocrText,
     keywords,
@@ -291,14 +350,16 @@ function scoreFieldMatch(f, term) {
     if (w > best) best = w
     sum += w
   }
-  if (f.caption && f.caption.includes(term)) add(FIELD_WEIGHTS.caption)
-  if (f.ocrText && f.ocrText.includes(term)) add(FIELD_WEIGHTS.ocrText)
-  if (f.fileName && f.fileName.includes(term)) add(FIELD_WEIGHTS.fileName)
-  if (f.useWhen && f.useWhen.includes(term)) add(FIELD_WEIGHTS.useWhen)
-  if (f.denoisedKeywords && f.denoisedKeywords.includes(term)) {
+  const isPureDigits = PURE_DIGITS_RE.test(term)
+  const cleanFile = f.fileNameClean !== undefined ? f.fileNameClean : cleanFileNameForSearch(f.fileName)
+  if (f.caption && fieldContains(f.caption, term)) add(FIELD_WEIGHTS.caption)
+  if (f.ocrText && fieldContains(f.ocrText, term)) add(FIELD_WEIGHTS.ocrText)
+  if (!isPureDigits && cleanFile && fieldContains(cleanFile, term)) add(FIELD_WEIGHTS.fileName)
+  if (f.useWhen && fieldContains(f.useWhen, term)) add(FIELD_WEIGHTS.useWhen)
+  if (f.denoisedKeywords && fieldContains(f.denoisedKeywords, term)) {
     add(f.keywordTokenSet.has(term) ? FIELD_WEIGHTS.keywords : FIELD_WEIGHTS.keywords * 0.78)
   }
-  if (f.tag && f.tag.includes(term)) add(FIELD_WEIGHTS.tag)
+  if (f.tag && fieldContains(f.tag, term)) add(FIELD_WEIGHTS.tag)
   if (best === 0) return 0
   return best + (sum - best) * 0.25
 }
@@ -442,25 +503,35 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
     fieldsList = list.map((r) => (r && r._fields ? r._fields : buildRowFields(r)))
   }
 
+  // issue #84：多词查询包含非数字语义词时，跳过 1-2 位孤立序数词元（如「五子棋 37 手输在哪」中的「37」），
+  // 保留 3+ 位流行数字梗（如 666/996/233）以及单数字查询本身。
+  const hasNonNumericToken = tokens.some((t) => !PURE_DIGITS_RE.test(t))
+  const activeTokens = (tokens.length >= 2 && hasNonNumericToken)
+    ? tokens.filter((t) => !SHORT_NUMBER_TOKEN_RE.test(t))
+    : tokens
+  const evalTokens = activeTokens.length > 0 ? activeTokens : tokens
+
   const useSynonyms = options.synonyms !== false
   const useBigrams = options.bigrams !== false
-  const tokenSynonyms = tokens.map((t) => (useSynonyms ? expandSynonyms(t) : []))
-  const tokenGrams = tokens.map((t) => (useBigrams ? biGrams([t]) : []))
+  const tokenSynonyms = evalTokens.map((t) => (useSynonyms ? expandSynonyms(t) : []))
+  const tokenGrams = evalTokens.map((t) => (useBigrams ? biGrams([t]) : []))
 
-  const directDf = new Array(tokens.length).fill(0)
-  const expandedDf = new Array(tokens.length).fill(0)
+  const directDf = new Array(evalTokens.length).fill(0)
+  const expandedDf = new Array(evalTokens.length).fill(0)
   const rawHits = []
 
   // Pass 1：单遍扫描多字段匹配 + 同义词/2-gram 软扩展 + 统计精确 DF
   for (let rIdx = 0; rIdx < list.length; rIdx++) {
     const f = fieldsList[rIdx]
     let directHits = 0
+    let synonymHits = 0
     let expandedHits = 0
+    let maxGramHits = 0
     let matchedAny = false
-    const perToken = new Array(tokens.length)
+    const perToken = new Array(evalTokens.length)
 
-    for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
-      const t = tokens[tIdx]
+    for (let tIdx = 0; tIdx < evalTokens.length; tIdx++) {
+      const t = evalTokens[tIdx]
       const directScore = scoreFieldMatch(f, t)
       if (directScore > 0) {
         directHits++
@@ -474,6 +545,7 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
 
       // 同义词扩展（×0.55）
       let bestSoft = 0
+      let hitSynonym = false
       const syns = tokenSynonyms[tIdx]
       for (let sIdx = 0; sIdx < syns.length; sIdx++) {
         const syn = syns[sIdx]
@@ -482,11 +554,16 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
           // 单字同义词略微降权，避免偶然单字子串抢过双字精确同义词
           const factor = syn.length === 1 ? SYNONYM_WEIGHT * 0.78 : SYNONYM_WEIGHT
           const weighted = sScore * factor
-          if (weighted > bestSoft) bestSoft = weighted
+          if (weighted > bestSoft) {
+            bestSoft = weighted
+            hitSynonym = true
+          }
         }
       }
 
       // 逐词 2-gram 软回退（×0.35，不等全局 0 命中）
+      // issue #84：长中文词元（≥5 字，即 ≥4 个 2-gram，如「工作区写入被拒了」）要求至少命中 2 个 2-gram，
+      // 防止单个偶然双字碎片把无关图拖进候选。
       const grams = tokenGrams[tIdx]
       if (grams.length > 0) {
         let bestGram = 0
@@ -498,20 +575,31 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
             if (gScore > bestGram) bestGram = gScore
           }
         }
-        if (hitGrams > 0) {
+        const minGrams = grams.length >= 4 ? 2 : 1
+        if (hitGrams >= minGrams) {
           const gramWeighted = bestGram * BIGRAM_WEIGHT * (1 + 0.25 * (hitGrams - 1))
-          if (gramWeighted > bestSoft) bestSoft = gramWeighted
+          if (gramWeighted > bestSoft) {
+            bestSoft = gramWeighted
+            hitSynonym = false
+          }
+          if (hitGrams > maxGramHits) maxGramHits = hitGrams
         }
       }
 
       if (bestSoft > 0) {
         expandedHits++
+        if (hitSynonym) synonymHits++
         expandedDf[tIdx]++
         perToken[tIdx] = bestSoft
         matchedAny = true
       } else {
         perToken[tIdx] = 0
       }
+    }
+
+    // issue #84：多词查询若既无直接命中也无同义词命中，仅靠单个词元里 1 个孤立 2-gram 碎片蒙到的视为噪声丢弃
+    if (matchedAny && evalTokens.length >= 2 && directHits === 0 && synonymHits === 0 && expandedHits < 2 && maxGramHits < 2) {
+      matchedAny = false
     }
 
     if (matchedAny) {
@@ -532,7 +620,7 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
   // Pass 2：IDF 加权 + 多词覆盖度 + L3 曝光公平性
   const corpusStats = options.corpusStats || null
   const N = Math.max(list.length, corpusStats ? corpusStats.totalDocs : 0, 1)
-  const idfWeights = tokens.map((t, i) => {
+  const idfWeights = evalTokens.map((t, i) => {
     const localDf = directDf[i] > 0 ? directDf[i] : expandedDf[i]
     const globalDf = corpusStats ? corpusStats.getDf(t) : 0
     const df = Math.max(localDf, globalDf)
@@ -542,14 +630,14 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
   const tracker = options.exposureTracker || null
   for (const hit of rawHits) {
     let sum = 0
-    for (let i = 0; i < tokens.length; i++) {
+    for (let i = 0; i < evalTokens.length; i++) {
       if (hit.perToken[i] > 0) sum += hit.perToken[i] * idfWeights[i]
     }
-    if (tokens.length > 1) {
-      const effectiveCov = (hit.directHits + 0.6 * (hit.expandedHits - hit.directHits)) / tokens.length
+    if (evalTokens.length > 1) {
+      const effectiveCov = (hit.directHits + 0.6 * (hit.expandedHits - hit.directHits)) / evalTokens.length
       sum *= (0.45 + 0.55 * effectiveCov)
-      if (hit.directHits === tokens.length) sum *= 1.5
-      else if (hit.expandedHits === tokens.length) sum *= 1.2
+      if (hit.directHits === evalTokens.length) sum *= 1.5
+      else if (hit.expandedHits === evalTokens.length) sum *= 1.2
     }
     if (tracker) {
       sum *= tracker.multiplier(hit.row)
@@ -562,13 +650,13 @@ export function rankRowsLexical(rows, query, limit = 8, options = {}) {
   // 候选池分层：多词全命中优先（保证 2 词「猫 生气」不混入只中「猫」的开心猫），
   // 3+ 词查询在全中不足 limit 时平滑接纳 ≥N-1 词的高分候选，避免僵硬 score===best 截断
   let pool
-  if (tokens.length >= 2) {
-    const fullDirect = rawHits.filter((h) => h.directHits === tokens.length)
+  if (evalTokens.length >= 2) {
+    const fullDirect = rawHits.filter((h) => h.directHits === evalTokens.length)
     if (fullDirect.length >= limit) {
       const floor = fullDirect[0].score * 0.25
       pool = fullDirect.filter((h) => h.score >= floor)
     } else if (fullDirect.length > 0) {
-      const minExpanded = tokens.length === 2 ? 2 : Math.max(2, tokens.length - 1)
+      const minExpanded = evalTokens.length === 2 ? 2 : Math.max(2, evalTokens.length - 1)
       const floor = fullDirect[0].score * 0.25
       pool = rawHits.filter((h) => h.expandedHits >= minExpanded && h.score >= floor)
     } else {
