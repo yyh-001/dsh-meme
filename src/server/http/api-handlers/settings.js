@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LAYOUT_MODES, SEND_GEARS, SEND_MODES } from '../../../shared/constants.js'
 import { REMOTE_DIR_PRESETS } from '../../../shared/mirrors.js'
+import { normalizePackBindings } from '../../config/pack-bindings.js'
 import { SUPPORTED_LOCALES, normalizeQqSendEdge } from '../../config/settings-store.js'
 import { sharpStatus } from '../../delivery/qq-resize.js'
 import { recognizeCatalog } from '../../media/recognize.js'
@@ -200,6 +201,19 @@ export function createSettingsHandlers(deps) {
         locale,
         ...packPayload(),
         message,
+      }
+    },
+
+    savePackBindings(body) {
+      const packBindings = normalizePackBindings(body && body.packBindings)
+      settingsStore.write({ packBindings })
+      return {
+        ok: true,
+        ...packPayload(),
+        packBindings,
+        message: packBindings.length > 0
+          ? '已保存 ' + packBindings.length + ' 条模型图库绑定规则'
+          : '已清空模型图库绑定规则,恢复使用全局启用图库',
       }
     },
   }

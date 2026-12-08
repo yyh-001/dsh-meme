@@ -9,8 +9,14 @@ import React from 'react'
 import { QQ_SEND_EDGES } from '../../../shared/constants.js'
 import { createTranslator } from '../../../shared/i18n.js'
 import { Modal } from '../components/Modal.js'
+import { PackBindingsSection } from '../components/PackBindingsSection.js'
 
 export function SettingsTab({
+  packs = [],
+  packBindings = [],
+  availableModels = [],
+  bindingsSaving = false,
+  onSavePackBindings,
   locale = 'zh',
   localeSetting = 'auto',
   onPickLocale,
@@ -555,6 +561,15 @@ export function SettingsTab({
           ),
         ),
       ),
+
+      h(PackBindingsSection, {
+        locale,
+        packs,
+        packBindings,
+        availableModels,
+        bindingsSaving,
+        onSavePackBindings,
+      }),
 
       // 视觉卡片 (4) 网络与高级
       h('section', { className: 'mm-settings-group mm-group-advanced', 'data-settings-group': 'advanced' },

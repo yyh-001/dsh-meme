@@ -13,6 +13,7 @@
 import { statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ROUTE } from '../../shared/constants.js'
+import { normalizePackBindings } from '../config/pack-bindings.js'
 import {
   normalizeLayoutMode,
   normalizeLocale,
@@ -97,6 +98,7 @@ export function createApiRouteHandler(deps) {
     listAllPacks,
     catalogService,
     recentCaptionUrls,
+    listAvailableModels = async () => [],
   } = deps
 
   const opMap = buildApiOpMap(deps)
@@ -139,6 +141,7 @@ export function createApiRouteHandler(deps) {
         ((packs.find((p) => resolve(p.path) === resolve(activeStore.root)) || {}).id || '')
       const packList = packs.map((p) => ({ id: p.id, name: p.name, count: p.count, size: p.size }))
       const remoteSubs = Array.isArray(s.remoteSubs) ? s.remoteSubs : []
+      const availableModels = await Promise.resolve().then(() => listAvailableModels()).catch(() => [])
       const commonFields = {
         remoteSubs,
         remoteDirUrl: catalogService.remoteDirUrlList(),
@@ -146,6 +149,8 @@ export function createApiRouteHandler(deps) {
         locale: normalizeLocale(s.locale),
         pickerSendOnClick: s.pickerSendOnClick !== false,
         pickerAttachImage: s.pickerAttachImage === true,
+        packBindings: normalizePackBindings(s.packBindings),
+        availableModels: Array.isArray(availableModels) ? availableModels : [],
         ...recognizeSettingsPayload(s),
       }
 
@@ -277,6 +282,7 @@ export function createPackPayload({
       allowLanAccess: s.allowLanAccess === true,
       recognizeProvider: String(s.recognizeProvider || ''),
       recognizeModel: String(s.recognizeModel || ''),
+      packBindings: normalizePackBindings(s.packBindings),
       ...publicEmbeddingPayload(s),
       pluginVersion,
       remoteSubs: Array.isArray(s.remoteSubs) ? s.remoteSubs : [],

@@ -289,10 +289,41 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "settings.group.source.desc": "远程目录镜像、本地扫描目录与视觉识图模型",
         "settings.group.strategy.title": "发图与斗图策略",
         "settings.group.strategy.desc": "控制 AI 的发图渠道、主动频率与提示词",
+        "settings.group.bindings.title": "按模型自动绑定图库",
+        "settings.group.bindings.desc": "按 Provider 或模型名（支持 * 通配）自动切换图库与可选专属陪伴提示词",
         "settings.group.picker.title": "快捷发图与展示",
         "settings.group.picker.desc": "输入框选图交互、聊天气泡排版与 IM 缩图",
         "settings.group.advanced.title": "网络与高级",
         "settings.group.advanced.desc": "局域网图库访问、界面语言、诊断与 Agent 说明",
+        "settings.bindings.hint": "优先级：精确模型 > 通配模型 > 仅 Provider；未命中或绑定库已删除时自动回落全局启用图库",
+        "settings.bindings.add": "新增规则",
+        "settings.bindings.empty": "暂无绑定规则，当前所有会话均使用全局启用图库。",
+        "settings.bindings.packsLabel": "绑定图库",
+        "settings.bindings.badgeProvider": "Provider",
+        "settings.bindings.badgeModel": "模型",
+        "settings.bindings.modeOverride": "独占覆盖",
+        "settings.bindings.modeAppend": "追加合并",
+        "settings.bindings.modeOverrideHint": "命中时仅从所选图库抽图（所选库全失效时回落全局）",
+        "settings.bindings.modeAppendHint": "命中时将所选图库与全局启用图库合并抽图",
+        "settings.bindings.hasPrompt": "含专属提示词",
+        "settings.bindings.enable": "启用规则",
+        "settings.bindings.disable": "暂停规则",
+        "settings.bindings.edit": "编辑",
+        "settings.bindings.delete": "删除",
+        "settings.bindings.editorNew": "新建绑定规则",
+        "settings.bindings.editorEdit": "编辑绑定规则",
+        "settings.bindings.modelLabel": "Provider / 模型（留空 = 任意，模型支持 * 通配）",
+        "settings.bindings.providerPlaceholder": "Provider，如 google / openai",
+        "settings.bindings.modelPlaceholder": "模型名，如 gemini-* / *claude*",
+        "settings.bindings.modelQuickPick": "快速选择已配置模型…",
+        "settings.bindings.onlyProviderPrefix": "仅按 Provider：",
+        "settings.bindings.packsPickLabel": "绑定图库（可多选）",
+        "settings.bindings.packMissing": "已移除",
+        "settings.bindings.modeLabel": "生效模式",
+        "settings.bindings.promptLabel": "专属陪伴提示词（可选，留空继承全局）",
+        "settings.bindings.promptPlaceholder": "命中该规则时覆写全局陪伴提示词…",
+        "settings.bindings.errNoCondition": "请至少填写 Provider 或模型中的一项条件",
+        "settings.bindings.errNoPacks": "请至少选择一个图库",
         "settings.embedding.title": "可选语义检索（Embedding · L4）",
         "settings.embedding.note": "默认关闭；关闭或不可用时自动走零依赖 L1–L3 检索，支持 Ollama/vLLM/OpenAI 兼容接口",
         "settings.embedding.on": "已开启",
@@ -445,10 +476,41 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         "settings.group.source.desc": "Catalog mirror, local scan directory, vision model & optional embeddings",
         "settings.group.strategy.title": "Sending Strategy",
         "settings.group.strategy.desc": "Control AI delivery mode, frequency, and companion prompt",
+        "settings.group.bindings.title": "Model Pack Bindings",
+        "settings.group.bindings.desc": "Auto-bind sticker packs & optional companion prompt per provider or model (* wildcard)",
         "settings.group.picker.title": "Quick Picker & Display",
         "settings.group.picker.desc": "Composer picker behavior, chat layout, and IM resizing",
         "settings.group.advanced.title": "Network & Advanced",
         "settings.group.advanced.desc": "LAN access, language, redacted diagnostics, and AGENTS.md",
+        "settings.bindings.hint": "Priority: exact model > wildcard model > provider only; falls back to global packs when unmatched",
+        "settings.bindings.add": "Add Rule",
+        "settings.bindings.empty": "No binding rules yet. All sessions currently use the globally enabled packs.",
+        "settings.bindings.packsLabel": "Packs",
+        "settings.bindings.badgeProvider": "Provider",
+        "settings.bindings.badgeModel": "Model",
+        "settings.bindings.modeOverride": "Override",
+        "settings.bindings.modeAppend": "Append",
+        "settings.bindings.modeOverrideHint": "Use only selected packs on match (falls back to global if none exist)",
+        "settings.bindings.modeAppendHint": "Merge selected packs with globally enabled packs on match",
+        "settings.bindings.hasPrompt": "Custom Prompt",
+        "settings.bindings.enable": "Enable rule",
+        "settings.bindings.disable": "Disable rule",
+        "settings.bindings.edit": "Edit",
+        "settings.bindings.delete": "Delete",
+        "settings.bindings.editorNew": "New Binding Rule",
+        "settings.bindings.editorEdit": "Edit Binding Rule",
+        "settings.bindings.modelLabel": "Provider / Model (blank = any, model supports * wildcard)",
+        "settings.bindings.providerPlaceholder": "Provider, e.g. google / openai",
+        "settings.bindings.modelPlaceholder": "Model, e.g. gemini-* / *claude*",
+        "settings.bindings.modelQuickPick": "Quick-pick configured model…",
+        "settings.bindings.onlyProviderPrefix": "Provider only: ",
+        "settings.bindings.packsPickLabel": "Bound Packs (multi-select)",
+        "settings.bindings.packMissing": "missing",
+        "settings.bindings.modeLabel": "Mode",
+        "settings.bindings.promptLabel": "Custom Companion Prompt (optional, blank inherits global)",
+        "settings.bindings.promptPlaceholder": "Override companion prompt when this rule matches…",
+        "settings.bindings.errNoCondition": "Provide at least one condition: provider or model",
+        "settings.bindings.errNoPacks": "Select at least one pack",
         "settings.embedding.title": "Optional Semantic Search (Embedding · L4)",
         "settings.embedding.note": "Off by default; falls back to zero-dep L1–L3 search when off or unavailable. Supports Ollama/vLLM/OpenAI-compatible APIs.",
         "settings.embedding.on": "Enabled",
@@ -985,11 +1047,32 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       "@keyframes mp-tab-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}",
       // Grouped settings cards
       ".mm-settings-groups{display:flex;flex-direction:column;gap:12px;width:100%}",
-      ".mm-settings-group{background:var(--mm-card-bg);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:var(--mm-shadow-sm),var(--mm-inner-hl);overflow:hidden;display:flex;flex-direction:column}",
+      ".mm-settings-group,.mm-bindings-card{background:var(--mm-card-bg);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:var(--mm-shadow-sm),var(--mm-inner-hl);overflow:hidden;display:flex;flex-direction:column}",
       ".mm-group-strategy{order:1}",
-      ".mm-group-picker{order:2}",
-      ".mm-group-source{order:3}",
-      ".mm-group-advanced{order:4}",
+      ".mm-group-bindings{order:2}",
+      ".mm-group-picker{order:3}",
+      ".mm-group-source{order:4}",
+      ".mm-group-advanced{order:5}",
+      ".mm-bind-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:10px 12px;border:1px dashed var(--dsw-alias-border-l1);border-radius:8px;width:100%;box-sizing:border-box}",
+      ".mm-bind-list{display:flex;flex-direction:column;gap:8px;width:100%}",
+      ".mm-bind-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--mm-subtle-bg)}",
+      ".mm-bind-row.disabled{opacity:.58}",
+      ".mm-bind-main{display:flex;flex-direction:column;gap:6px;flex:1;min-width:200px}",
+      ".mm-bind-badges{display:flex;flex-wrap:wrap;gap:6px}",
+      ".mm-bind-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}",
+      ".mm-bind-pill-override{border-color:color-mix(in srgb,var(--mm-accent) 45%,var(--dsw-alias-border-l1));color:var(--mm-accent)}",
+      ".mm-bind-pill-append{border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 45%,var(--dsw-alias-border-l1))}",
+      ".mm-bind-pill-prompt{border-color:color-mix(in srgb,var(--mm-accent) 35%,var(--dsw-alias-border-l1))}",
+      ".mm-bind-packs{font-size:12px;color:var(--dsw-alias-label-secondary);word-break:break-word}",
+      ".mm-bind-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}",
+      ".mm-bind-editor{display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;padding:12px;border:1px solid color-mix(in srgb,var(--mm-accent) 40%,var(--dsw-alias-border-l1));border-radius:10px;background:var(--mm-subtle-bg)}",
+      ".mm-bind-editor-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}",
+      ".mm-bind-field{display:flex;flex-direction:column;gap:5px;width:100%}",
+      ".mm-bind-label{font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".mm-bind-pack-grid{display:flex;flex-wrap:wrap;gap:6px}",
+      ".mm-bind-pack-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;cursor:pointer;user-select:none}",
+      ".mm-bind-pack-chip.on{border-color:var(--mm-accent);color:var(--mm-accent)}",
+      ".mm-bind-error{font-size:12px;color:var(--dsw-alias-state-danger,#dc2626)}",
       ".mm-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 14px;background:var(--mm-subtle-bg);border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 75%,transparent)}",
       ".mm-group-title{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);letter-spacing:.02em}",
       ".mm-group-desc{font-size:11px;color:var(--dsw-alias-label-secondary)}",
@@ -3845,6 +3928,9 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const embeddingJobRef = react_default.useRef(null);
       embeddingJobRef.current = embeddingJob;
       const embeddingPollInFlightRef = react_default.useRef(false);
+      const [packBindings, setPackBindings] = react_default.useState([]);
+      const [availableModels, setAvailableModels] = react_default.useState([]);
+      const [bindingsSaving, setBindingsSaving] = react_default.useState(false);
       const [diagnosticsBusy, setDiagnosticsBusy] = react_default.useState(false);
       const [diagnosticsOpen, setDiagnosticsOpen] = react_default.useState(false);
       const [diagnosticsText, setDiagnosticsText] = react_default.useState("");
@@ -3882,6 +3968,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           setDirDraft(String(res.remoteDirUrlSetting || ""));
           setDirMode(dirModeOf(res.remoteDirUrlSetting));
         }
+        if (Array.isArray(res.packBindings)) setPackBindings(res.packBindings);
+        if (Array.isArray(res.availableModels)) setAvailableModels(res.availableModels);
         if (typeof res.locale === "string" && res.locale) {
           const nextLoc = normalizeLocaleSetting(res.locale);
           setLocaleSetting(nextLoc);
@@ -4367,6 +4455,29 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           setAgentsSaving(false);
         }
       };
+      const onSavePackBindings = async (nextBindings) => {
+        if (bindingsSaving) return false;
+        setBindingsSaving(true);
+        try {
+          const res = await apiPost2({ op: "savePackBindings", packBindings: Array.isArray(nextBindings) ? nextBindings : [] });
+          if (!mountedRef.current) return false;
+          if (!res || !res.ok) {
+            setRootNotice((locale === "en" ? "Save failed: " : "保存失败: ") + (res && res.error || ""));
+            return false;
+          }
+          if (Array.isArray(res.packBindings)) setPackBindings(res.packBindings);
+          if (Array.isArray(res.packs)) applyRoot(res);
+          setRootNotice(res.message || (locale === "en" ? "Saved model pack binding rules" : "已保存模型图库绑定规则"));
+          return true;
+        } catch (e) {
+          if (mountedRef.current) {
+            setRootNotice((locale === "en" ? "Save failed: " : "保存失败: ") + (e && e.message ? e.message : String(e)));
+          }
+          return false;
+        } finally {
+          if (mountedRef.current) setBindingsSaving(false);
+        }
+      };
       const onSavePacksDir = async (dirArg) => {
         const dir = String(dirArg !== void 0 ? dirArg : packsDirInput || "").trim();
         if (!dir) {
@@ -4479,7 +4590,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           setAgentsDraft,
           agentsSaving,
           onOpenAgentsMd: openAgentsMd,
-          onSaveAgentsMd
+          onSaveAgentsMd,
+          packBindings,
+          availableModels,
+          bindingsSaving,
+          onSavePackBindings
         },
         packsDirInput,
         onSavePacksDir
@@ -5844,8 +5959,384 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       );
     }
 
+    // src/client/panel/components/PackBindingsSection.js
+    var EMPTY_DRAFT = () => ({
+      id: "",
+      enabled: true,
+      provider: "",
+      model: "",
+      packIds: [],
+      mode: "override",
+      companionPrompt: ""
+    });
+    function PackBindingsSection({
+      locale = "zh",
+      packs = [],
+      packBindings = [],
+      availableModels = [],
+      bindingsSaving = false,
+      onSavePackBindings
+    }) {
+      const h = react_default.createElement;
+      const t = react_default.useMemo(() => createTranslator(locale), [locale]);
+      const [editingIndex, setEditingIndex] = react_default.useState(null);
+      const [draft, setDraft] = react_default.useState(EMPTY_DRAFT);
+      const [formError, setFormError] = react_default.useState("");
+      const packNameById = react_default.useMemo(() => {
+        const map = /* @__PURE__ */ new Map();
+        for (const p of packs) {
+          if (p && p.id) map.set(p.id, p.name || p.id);
+        }
+        return map;
+      }, [packs]);
+      const uniqueProviders = react_default.useMemo(() => {
+        const set = /* @__PURE__ */ new Set();
+        for (const item of availableModels) {
+          if (item && item.provider) set.add(item.provider);
+        }
+        return [...set];
+      }, [availableModels]);
+      const openCreate = () => {
+        setFormError("");
+        setDraft({
+          ...EMPTY_DRAFT(),
+          id: "bind-" + Date.now().toString(36)
+        });
+        setEditingIndex(-1);
+      };
+      const openEdit = (index) => {
+        const rule = packBindings[index];
+        if (!rule) return;
+        setFormError("");
+        setDraft({
+          id: rule.id || "bind-" + Date.now().toString(36),
+          enabled: rule.enabled !== false,
+          provider: String(rule.provider || ""),
+          model: String(rule.model || ""),
+          packIds: Array.isArray(rule.packIds) ? [...rule.packIds] : [],
+          mode: rule.mode === "append" ? "append" : "override",
+          companionPrompt: String(rule.companionPrompt || "")
+        });
+        setEditingIndex(index);
+      };
+      const closeEditor = () => {
+        setEditingIndex(null);
+        setFormError("");
+      };
+      const toggleDraftPack = (packId) => {
+        setDraft((cur) => {
+          const has = cur.packIds.includes(packId);
+          return {
+            ...cur,
+            packIds: has ? cur.packIds.filter((id) => id !== packId) : [...cur.packIds, packId]
+          };
+        });
+      };
+      const commitList = async (nextList) => {
+        if (typeof onSavePackBindings !== "function") return false;
+        return !!await onSavePackBindings(nextList);
+      };
+      const onSubmitDraft = async () => {
+        const provider = String(draft.provider || "").trim();
+        const model = String(draft.model || "").trim();
+        const packIds = Array.isArray(draft.packIds) ? draft.packIds.filter(Boolean) : [];
+        if (!provider && !model) {
+          setFormError(t("settings.bindings.errNoCondition"));
+          return;
+        }
+        if (packIds.length === 0) {
+          setFormError(t("settings.bindings.errNoPacks"));
+          return;
+        }
+        setFormError("");
+        const normalized = {
+          id: String(draft.id || "").trim() || "bind-" + Date.now().toString(36),
+          enabled: draft.enabled !== false,
+          provider,
+          model,
+          packIds,
+          mode: draft.mode === "append" ? "append" : "override",
+          companionPrompt: String(draft.companionPrompt || "")
+        };
+        const nextList = [...packBindings];
+        if (editingIndex === -1 || editingIndex === null) nextList.push(normalized);
+        else nextList[editingIndex] = normalized;
+        const ok = await commitList(nextList);
+        if (ok) closeEditor();
+      };
+      const onToggleRule = (index) => {
+        const nextList = packBindings.map((r, i) => i === index ? { ...r, enabled: r.enabled === false } : r);
+        commitList(nextList);
+      };
+      const onDeleteRule = (index) => {
+        const nextList = packBindings.filter((_, i) => i !== index);
+        commitList(nextList);
+        if (editingIndex === index) closeEditor();
+      };
+      const renderConditionBadges = (rule) => {
+        const badges = [];
+        if (rule.provider) {
+          badges.push(h(
+            "span",
+            { key: "provider", className: "mm-bind-pill" },
+            t("settings.bindings.badgeProvider") + ": " + rule.provider
+          ));
+        }
+        if (rule.model) {
+          badges.push(h(
+            "span",
+            { key: "model", className: "mm-bind-pill" },
+            t("settings.bindings.badgeModel") + ": " + rule.model
+          ));
+        }
+        badges.push(h("span", {
+          key: "mode",
+          className: "mm-bind-pill " + (rule.mode === "append" ? "mm-bind-pill-append" : "mm-bind-pill-override")
+        }, rule.mode === "append" ? t("settings.bindings.modeAppend") : t("settings.bindings.modeOverride")));
+        if (rule.companionPrompt && String(rule.companionPrompt).trim()) {
+          badges.push(h("span", { key: "prompt", className: "mm-bind-pill mm-bind-pill-prompt" }, t("settings.bindings.hasPrompt")));
+        }
+        return badges;
+      };
+      const allSelectablePackIds = react_default.useMemo(() => {
+        const seen = /* @__PURE__ */ new Set();
+        const list = [];
+        for (const p of packs) {
+          if (!p || !p.id || seen.has(p.id)) continue;
+          seen.add(p.id);
+          list.push({ id: p.id, name: p.name || p.id, missing: false });
+        }
+        for (const id of draft.packIds || []) {
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          list.push({ id, name: id, missing: true });
+        }
+        return list;
+      }, [packs, draft.packIds]);
+      return h(
+        "section",
+        { className: "mm-bindings-card mm-group-bindings", "data-settings-group": "bindings" },
+        h(
+          "div",
+          { className: "mm-group-head" },
+          h("h4", { className: "mm-group-title" }, t("settings.group.bindings.title")),
+          h("span", { className: "mm-group-desc" }, t("settings.group.bindings.desc"))
+        ),
+        h(
+          "div",
+          { className: "mm-group-body" },
+          h(
+            "div",
+            { className: "mm-setting-item", "data-settings-item": "pack-bindings" },
+            h(
+              "div",
+              { className: "row", style: { width: "100%", justifyContent: "space-between" } },
+              h("span", { className: "mm-setting-hint", style: { width: "auto", flex: 1 } }, t("settings.bindings.hint")),
+              h("button", {
+                type: "button",
+                className: "primary",
+                disabled: bindingsSaving,
+                onClick: openCreate
+              }, t("settings.bindings.add"))
+            ),
+            packBindings.length === 0 && editingIndex === null ? h("div", { className: "mm-bind-empty" }, t("settings.bindings.empty")) : h(
+              "div",
+              { className: "mm-bind-list" },
+              ...packBindings.map((rule, index) => h(
+                "div",
+                {
+                  key: rule.id || String(index),
+                  className: "mm-bind-row" + (rule.enabled === false ? " disabled" : "")
+                },
+                h(
+                  "div",
+                  { className: "mm-bind-main" },
+                  h("div", { className: "mm-bind-badges" }, ...renderConditionBadges(rule)),
+                  h(
+                    "div",
+                    { className: "mm-bind-packs" },
+                    t("settings.bindings.packsLabel") + ": ",
+                    (rule.packIds || []).map((id) => packNameById.get(id) || id).join(" / ")
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mm-bind-actions" },
+                  h("span", {
+                    className: "switch" + (rule.enabled !== false ? " on" : ""),
+                    role: "switch",
+                    tabIndex: 0,
+                    "aria-checked": rule.enabled !== false ? "true" : "false",
+                    title: rule.enabled !== false ? t("settings.bindings.disable") : t("settings.bindings.enable"),
+                    onClick: () => {
+                      if (!bindingsSaving) onToggleRule(index);
+                    },
+                    onKeyDown: (e) => {
+                      if (!e || e.key !== "Enter" && e.key !== " ") return;
+                      if (typeof e.preventDefault === "function") e.preventDefault();
+                      if (!bindingsSaving) onToggleRule(index);
+                    }
+                  }),
+                  h("button", { type: "button", disabled: bindingsSaving, onClick: () => openEdit(index) }, t("settings.bindings.edit")),
+                  h("button", { type: "button", disabled: bindingsSaving, onClick: () => onDeleteRule(index) }, t("settings.bindings.delete"))
+                )
+              ))
+            ),
+            editingIndex !== null ? h(
+              "div",
+              { className: "mm-bind-editor", "data-testid": "pack-binding-editor" },
+              h(
+                "div",
+                { className: "mm-bind-editor-title" },
+                editingIndex === -1 ? t("settings.bindings.editorNew") : t("settings.bindings.editorEdit")
+              ),
+              // Provider + Model：自由输入（支持通配）+ 下拉速选
+              h(
+                "div",
+                { className: "mm-bind-field" },
+                h("label", { className: "mm-bind-label" }, t("settings.bindings.modelLabel")),
+                h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h("input", {
+                    type: "text",
+                    value: draft.provider,
+                    onChange: (e) => setDraft((cur) => ({ ...cur, provider: e.target.value })),
+                    placeholder: t("settings.bindings.providerPlaceholder"),
+                    style: { flex: 1, minWidth: 120 }
+                  }),
+                  h("input", {
+                    type: "text",
+                    value: draft.model,
+                    onChange: (e) => setDraft((cur) => ({ ...cur, model: e.target.value })),
+                    placeholder: t("settings.bindings.modelPlaceholder"),
+                    style: { flex: 1.4, minWidth: 160 }
+                  })
+                ),
+                availableModels.length > 0 ? h(
+                  "div",
+                  { className: "row", style: { width: "100%" } },
+                  h(
+                    "select",
+                    {
+                      value: "",
+                      "aria-label": t("settings.bindings.modelQuickPick"),
+                      onChange: (e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        const sep = val.indexOf("\0");
+                        if (sep >= 0) {
+                          const p = val.slice(0, sep);
+                          const m = val.slice(sep + 1);
+                          setDraft((cur) => ({ ...cur, provider: p, model: m }));
+                        } else {
+                          setDraft((cur) => ({ ...cur, provider: val }));
+                        }
+                      },
+                      style: { flex: 1, minWidth: 200 }
+                    },
+                    h("option", { value: "" }, t("settings.bindings.modelQuickPick")),
+                    ...uniqueProviders.map((pid) => h(
+                      "option",
+                      { key: "p:" + pid, value: pid },
+                      t("settings.bindings.onlyProviderPrefix") + pid
+                    )),
+                    ...availableModels.map((item) => h("option", {
+                      key: item.provider + "\0" + item.model,
+                      value: item.provider + "\0" + item.model
+                    }, item.provider + " / " + item.model))
+                  )
+                ) : null
+              ),
+              // 绑定图库多选
+              h(
+                "div",
+                { className: "mm-bind-field" },
+                h("label", { className: "mm-bind-label" }, t("settings.bindings.packsPickLabel")),
+                h(
+                  "div",
+                  { className: "mm-bind-pack-grid" },
+                  ...allSelectablePackIds.map((p) => {
+                    const checked = draft.packIds.includes(p.id);
+                    return h(
+                      "label",
+                      {
+                        key: p.id,
+                        className: "mm-bind-pack-chip" + (checked ? " on" : "")
+                      },
+                      h("input", {
+                        type: "checkbox",
+                        checked,
+                        onChange: () => toggleDraftPack(p.id)
+                      }),
+                      h("span", null, p.missing ? p.name + " (" + t("settings.bindings.packMissing") + ")" : p.name)
+                    );
+                  })
+                )
+              ),
+              // 生效模式
+              h(
+                "div",
+                { className: "mm-bind-field" },
+                h("label", { className: "mm-bind-label" }, t("settings.bindings.modeLabel")),
+                h(
+                  "div",
+                  { className: "row" },
+                  h("button", {
+                    type: "button",
+                    className: draft.mode === "override" ? "primary" : "",
+                    onClick: () => setDraft((cur) => ({ ...cur, mode: "override" }))
+                  }, t("settings.bindings.modeOverride")),
+                  h("button", {
+                    type: "button",
+                    className: draft.mode === "append" ? "primary" : "",
+                    onClick: () => setDraft((cur) => ({ ...cur, mode: "append" }))
+                  }, t("settings.bindings.modeAppend")),
+                  h(
+                    "span",
+                    { className: "mm-setting-hint", style: { width: "auto", flex: 1 } },
+                    draft.mode === "append" ? t("settings.bindings.modeAppendHint") : t("settings.bindings.modeOverrideHint")
+                  )
+                )
+              ),
+              // 可选专属陪伴提示词
+              h(
+                "div",
+                { className: "mm-bind-field" },
+                h("label", { className: "mm-bind-label" }, t("settings.bindings.promptLabel")),
+                h("textarea", {
+                  rows: 3,
+                  value: draft.companionPrompt,
+                  onChange: (e) => setDraft((cur) => ({ ...cur, companionPrompt: e.target.value })),
+                  placeholder: t("settings.bindings.promptPlaceholder"),
+                  style: { width: "100%" }
+                })
+              ),
+              formError ? h("div", { className: "mm-bind-error" }, formError) : null,
+              h(
+                "div",
+                { className: "row", style: { justifyContent: "flex-end", width: "100%" } },
+                h("button", { type: "button", onClick: closeEditor }, t("common.cancel")),
+                h("button", {
+                  type: "button",
+                  className: "primary",
+                  disabled: bindingsSaving,
+                  onClick: onSubmitDraft
+                }, bindingsSaving ? t("common.saving") : t("common.save"))
+              )
+            ) : null
+          )
+        )
+      );
+    }
+
     // src/client/panel/tabs/SettingsTab.js
     function SettingsTab({
+      packs = [],
+      packBindings = [],
+      availableModels = [],
+      bindingsSaving = false,
+      onSavePackBindings,
       locale = "zh",
       localeSetting = "auto",
       onPickLocale,
@@ -6509,6 +7000,14 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
               )
             )
           ),
+          h(PackBindingsSection, {
+            locale,
+            packs,
+            packBindings,
+            availableModels,
+            bindingsSaving,
+            onSavePackBindings
+          }),
           // 视觉卡片 (4) 网络与高级
           h(
             "section",
@@ -7200,7 +7699,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         panelTab === "settings" ? h(
           "div",
           { key: "pane-settings", className: "mk-tab-pane" },
-          h(SettingsTab, { ...settings.settingsTabProps, onPickDir })
+          h(SettingsTab, { ...settings.settingsTabProps, packs, onPickDir })
         ) : null,
         rootNotice ? h("div", { className: "notice" }, rootNotice) : null,
         marketResult ? h("a", { href: marketResult, target: "_blank", rel: "noopener noreferrer" }, "打开 GitHub 投稿页") : null,

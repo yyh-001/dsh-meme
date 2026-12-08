@@ -175,7 +175,7 @@ export function createMultiPackSampler({
   }
 
   /** 解析本次检索参与的图库快照列表与合并行（保持 O(P) 单遍扫描）。 */
-  const collectTarget = (packIdFilter) => {
+  const collectTarget = (packIdFilter, overridePackIds = null) => {
     const packs = listAllPacksMeta(false)
     const activeId = getActivePackId()
     const wanted = String(packIdFilter || '').trim()
@@ -186,7 +186,10 @@ export function createMultiPackSampler({
       if (!hit) return { missingPack: wanted, packs, activeId, snaps: [], rows: [] }
       targetPacks = [hit]
     } else {
-      const enabledSet = new Set(getEnabledIds(packs))
+      const ids = Array.isArray(overridePackIds)
+        ? overridePackIds.map((id) => String(id || '').trim()).filter(Boolean)
+        : getEnabledIds(packs)
+      const enabledSet = new Set(ids)
       if (enabledSet.size === 0) return { emptyEnabled: true, packs, activeId, snaps: [], rows: [] }
       targetPacks = packs.filter((p) => enabledSet.has(p.id))
       if (targetPacks.length === 0) return { emptyEnabled: true, packs, activeId, snaps: [], rows: [] }
@@ -219,16 +222,19 @@ export function createMultiPackSampler({
     refresh: () => { if (typeof activeStore.refresh === 'function') activeStore.refresh() },
 
     /** 返回当前启用图库的简要清单，供 `send_meme` 提示多库过滤。 */
-    enabledPacksMeta() {
+    enabledPacksMeta(overridePackIds = null) {
       const packs = listAllPacksMeta(false)
-      const enabled = new Set(getEnabledIds(packs))
+      const ids = Array.isArray(overridePackIds)
+        ? overridePackIds.map((id) => String(id || '').trim()).filter(Boolean)
+        : getEnabledIds(packs)
+      const enabled = new Set(ids)
       return packs
         .filter((p) => enabled.has(p.id))
         .map((p) => ({ id: p.id, name: p.name, count: p.count, path: p.path }))
     },
 
     sampleMood(tag, query, n = 8, opts = {}) {
-      const target = collectTarget(opts && opts.packId)
+      const target = collectTarget(opts && opts.packId, opts && opts.overridePackIds)
       const tags = moodNames()
       if (target.missingPack) {
         return { mood: null, memes: [], tags, reason: '图库不存在: ' + target.missingPack }
@@ -261,7 +267,7 @@ export function createMultiPackSampler({
     },
 
     search(query, n = 8, tag = null, opts = {}) {
-      const target = collectTarget(opts && opts.packId)
+      const target = collectTarget(opts && opts.packId, opts && opts.overridePackIds)
       const tags = moodNames()
       if (target.missingPack) {
         return { query: String(query || '').trim().toLowerCase(), tokens: [], memes: [], tags, reason: '图库不存在: ' + target.missingPack }
@@ -308,7 +314,7 @@ export function createMultiPackSampler({
         return sampler.search(query, n, tag, opts)
       }
 
-      const target = collectTarget(opts && opts.packId)
+      const target = collectTarget(opts && opts.packId, opts && opts.overridePackIds)
       const tags = moodNames()
       if (target.missingPack) {
         return { query: q.toLowerCase(), tokens: [], memes: [], tags, reason: '图库不存在: ' + target.missingPack }
@@ -407,9 +413,12 @@ export function createMultiPackSampler({
     },
 
     /** 单遍 O(P) 统计所有启用图库的真实 tag 分布（张数降序，issue #53）。 */
-    tagStats() {
+    tagStats(overridePackIds = null) {
       const packs = listAllPacksMeta(false)
-      const enabled = new Set(getEnabledIds(packs))
+      const ids = Array.isArray(overridePackIds)
+        ? overridePackIds.map((id) => String(id || '').trim()).filter(Boolean)
+        : getEnabledIds(packs)
+      const enabled = new Set(ids)
       const counts = new Map()
       for (const p of packs) {
         if (!enabled.has(p.id)) continue
