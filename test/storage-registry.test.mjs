@@ -127,7 +127,7 @@ test('src/shared: constants, mirrors, format 完整且与契约一致', () => {
   assert.deepEqual(IMAGE_EXTS, ['.jpg', '.jpeg', '.png', '.gif', '.webp'])
   assert.deepEqual(SEND_MODES, ['auto', 'text', 'image'])
   assert.deepEqual(SEND_GEARS, ['off', 'auto', 'active', 'always'])
-  assert.deepEqual(LAYOUT_MODES, ['inline', 'stacked'])
+  assert.deepEqual(LAYOUT_MODES, ['inline', 'stacked', 'inplace'])
   assert.deepEqual(QQ_SEND_EDGES, [200, 300, 400, 450])
   assert.equal(QQ_SEND_DEFAULT_EDGE, 300)
   assert.equal(TAG_ZH.happy, '开心')

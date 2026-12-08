@@ -57,23 +57,29 @@ export function syncRecentCaptionUrls(mapObj, toUrl) {
   }
 }
 
-// 表情排布模式（issue #50）：inline = 图与正文并排（默认）；stacked = 图独占一行在上。
+// 表情排布模式（issue #50 + 原地插入）：
+// inline = 图与正文并排（默认）；stacked = 图独占一行在上；inplace = 按 [表情: ...] 位置原地插入。
 let memeLayoutMode = 'inline'
+export const memeLayoutListeners = new Set()
 
 export const getMemeLayoutMode = () => memeLayoutMode
 
 export function applyMemeLayout() {
+  for (const fn of memeLayoutListeners) {
+    try { fn(memeLayoutMode) } catch (e) { /* ignore */ }
+  }
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
   for (const img of document.querySelectorAll('img[data-meme-img]')) {
     const row = img.closest('[data-time-hover-root],[data-chat-flow-key]')
     if (!row) continue
     if (memeLayoutMode === 'stacked') row.setAttribute('data-meme-layout', 'stacked')
+    else if (memeLayoutMode === 'inplace') row.setAttribute('data-meme-layout', 'inplace')
     else row.removeAttribute('data-meme-layout')
   }
 }
 
 export function setMemeLayoutMode(mode) {
-  const next = mode === 'stacked' ? 'stacked' : 'inline'
+  const next = mode === 'stacked' || mode === 'inplace' ? mode : 'inline'
   if (next === memeLayoutMode) return
   memeLayoutMode = next
   applyMemeLayout()
