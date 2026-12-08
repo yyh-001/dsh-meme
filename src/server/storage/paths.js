@@ -20,6 +20,20 @@ export function dshHome() {
   return process.env.DSH_MEME_HOME || homedir()
 }
 
+/**
+ * DSH 插件数据根目录：
+ * - 当测试显式设置 `DSH_MEME_HOME` 时，优先隔离到 `join(DSH_MEME_HOME, '.dsh')`
+ *   （避免在带 `DSH_HOME` 的宿主进程内跑单测时穿透到真实线上数据目录）；
+ * - 否则当环境变量 `DSH_HOME` 设置且非空时，直接返回 `DSH_HOME`（兼容 DSH 0.2.1/RC2 实例目录）；
+ * - 否则回退到上游默认 `join(homedir(), '.dsh')`。
+ */
+export function dshDataDir() {
+  const memeHome = String(process.env.DSH_MEME_HOME || '').trim()
+  if (memeHome) return join(memeHome, '.dsh')
+  const explicit = String(process.env.DSH_HOME || '').trim()
+  return explicit || join(homedir(), '.dsh')
+}
+
 /** 内置默认图库根：随插件分发的 memes/dafeiyu-001（大肥鱼）。 */
 export function defaultMemeRoot() {
   return join(bundledPacksDir(), 'dafeiyu-001')
@@ -27,7 +41,7 @@ export function defaultMemeRoot() {
 
 /** 用户导入/自建图库的扫描目录。 */
 export function defaultPacksDir() {
-  return join(dshHome(), '.dsh', 'meme-packs')
+  return join(dshDataDir(), 'meme-packs')
 }
 
 /**

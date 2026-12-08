@@ -11,7 +11,7 @@ import {
   SEND_GEARS,
   SEND_MODES,
 } from '../../shared/constants.js'
-import { dshHome } from '../storage/paths.js'
+import { dshDataDir } from '../storage/paths.js'
 
 export {
   DEFAULT_SEND_CHANCE,
@@ -155,7 +155,7 @@ export class SettingsStore {
       ? filePathOrGetter
       : filePathOrGetter
         ? () => String(filePathOrGetter)
-        : () => join(dshHome(), '.dsh', 'dsh-expression.json')
+        : () => join(dshDataDir(), 'dsh-expression.json')
     this._racyWindowMs = typeof options.racyWindowMs === 'number'
       ? Math.max(0, options.racyWindowMs)
       : RACY_STAT_WINDOW_MS
