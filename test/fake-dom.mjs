@@ -194,10 +194,23 @@ export class Element {
   }
   remove() { if (this.parentElement) this.parentElement.removeChild(this) }
   replaceWith(el) { if (this.parentElement) this.parentElement.replaceChild(el, this) }
-  setAttribute(k, v) { this.attrs[k] = String(v) }
+  setAttribute(k, v) {
+    const next = String(v)
+    const prev = k in this.attrs ? this.attrs[k] : null
+    this.attrs[k] = next
+    if (k === 'data-streaming' && prev !== next && this.isConnected) {
+      pushMutation({ type: 'attributes', target: this, attributeName: k, addedNodes: [], removedNodes: [] })
+    }
+  }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
   hasAttribute(k) { return k in this.attrs }
-  removeAttribute(k) { delete this.attrs[k] }
+  removeAttribute(k) {
+    const had = k in this.attrs
+    delete this.attrs[k]
+    if (k === 'data-streaming' && had && this.isConnected) {
+      pushMutation({ type: 'attributes', target: this, attributeName: k, addedNodes: [], removedNodes: [] })
+    }
+  }
 }
 
 // 图片属性:代码里是 img.src = ... / img.loading = 'lazy' 这种反射赋值
