@@ -288,16 +288,14 @@ test('#82 & #83 客户端联动: 首页直达上传图片/引导切设置 + Wind
     await harness.flush()
     tree = harness.evalTree(renderRoot())
 
-    // --- #82: 图库首页展示「上传图片」「新建图包库」「导入图库 (ZIP)」与快捷引导 ---
+    // --- #82: 图库首页展示「上传图片」「新建图包库」「导入图库 (ZIP)」，保持简洁不占提示条 ---
     const uploadBtn = findButton(tree, '上传图片')
     const createBtn = findButton(tree, '新建图包库')
     const importZipBtn = findButton(tree, '导入图库 (ZIP)')
-    const goSettingsBtn = findButton(tree, '调整主动发图')
     assert.ok(uploadBtn, '图库首页应提供直达「上传图片」按钮 (#82)')
     assert.ok(createBtn, '保留「新建图包库」按钮')
     assert.ok(importZipBtn, '导入按钮明确标明 ZIP (#82)')
-    assert.ok(goSettingsBtn, '引导条应提供一键跳至主动发图设置 (#82)')
-    assert.match(textOf(tree), /把这张图入库/, '引导条应告知聊天学图与自动斗图方式')
+    assert.equal(findButton(tree, '调整主动发图'), null, '图库首页不再显示冗余引导提示条')
 
     // 点击「上传图片」直接进入图库详情并弹出上传弹窗
     await uploadBtn.props.onClick()
@@ -305,11 +303,11 @@ test('#82 & #83 客户端联动: 首页直达上传图片/引导切设置 + Wind
     tree = harness.evalTree(renderRoot())
     assert.match(textOf(tree), /拖拽图片到这里/, '点击首页「上传图片」应直接弹出单/批量上传弹窗')
 
-    // 返回图库列表，再点击「调整主动发图 →」切至设置页
+    // 返回图库列表，再切至设置页
     findButton(tree, '← 图库列表').props.onClick()
     await harness.flush()
     tree = harness.evalTree(renderRoot())
-    findButton(tree, '调整主动发图').props.onClick()
+    findButton(tree, '设置').props.onClick()
     await harness.flush()
     tree = harness.evalTree(renderRoot())
 

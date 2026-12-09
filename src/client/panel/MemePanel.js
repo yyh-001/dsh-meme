@@ -500,7 +500,6 @@ export function MemePanel() {
         : h(LibraryTab, {
           libraryCards, packId, curPack, packSaving, uploading: upload.uploading, remoteBusy, importFileRef, locale,
           onQuickUploadImages,
-          onGoSettings: () => setPanelTab('settings'),
           onOpenCreatePack: () => {
             setPackDraft({ id: 'pack-' + Date.now().toString(36), name: '', description: '' })
             setPackTouched({})
