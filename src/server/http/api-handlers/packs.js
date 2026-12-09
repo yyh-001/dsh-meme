@@ -53,6 +53,7 @@ export function createPackHandlers(deps) {
     enablePack,
     jobManager,
     embeddingManager,
+    listAvailableModels = async () => [],
   } = deps
 
   const resolveHealthPack = (packId) => {
@@ -71,8 +72,13 @@ export function createPackHandlers(deps) {
   }
 
   return {
-    getMemeRoot() {
-      return { ok: true, ...packPayload() }
+    async getMemeRoot() {
+      const availableModels = await Promise.resolve().then(() => listAvailableModels()).catch(() => [])
+      return {
+        ok: true,
+        ...packPayload(),
+        availableModels: Array.isArray(availableModels) ? availableModels : [],
+      }
     },
 
     createMemePack(body) {

@@ -16,6 +16,7 @@ import {
   directoryGroupsFor,
   remoteMirrors,
 } from './src/shared/mirrors.js'
+import { resolvePackBinding } from './src/server/config/pack-bindings.js'
 import { SettingsStore, normalizeSendMode, resolveSendGear } from './src/server/config/settings-store.js'
 import { createChannelDetector } from './src/server/delivery/channel.js'
 import { buildCompanionSection } from './src/server/delivery/prompt-builder.js'
@@ -121,7 +122,7 @@ export function apply(ctx, config = {}) {
   userPack.migrateBundledFavorites()
   cleanupStaleTmpDirs(packsDirNow())
 
-  // ---- 识图模型、陪伴提示词与只读 dshMeme 服务 ----
+  // ---- 识图模型、会话级路由捕获、陪伴提示词与只读 dshMeme 服务 ----
   const defaultRecognizeSelection = () => (ctx.agentDefaultModel && typeof ctx.agentDefaultModel.currentSelection === 'function'
     ? ctx.agentDefaultModel.currentSelection() : null)
   const recognizeSelection = () => {
@@ -131,21 +132,101 @@ export function apply(ctx, config = {}) {
     return provider && model ? { provider, model } : defaultRecognizeSelection()
   }
 
+  /** 按 Agent 实例隔离缓存每个会话的实际 LLM 路由，避免多会话并发串用全局默认模型 */
+  const agentRoutes = new WeakMap()
+
+  const pickRoutePair = (obj) => {
+    if (!obj || typeof obj !== 'object') return { provider: '', model: '' }
+    const provider = String(obj.provider || obj.llmProvider || '').trim()
+    const model = String(obj.model || obj.llmModel || '').trim()
+    return { provider, model }
+  }
+
+  const captureAgentRoute = (agent, assembledVars = null) => {
+    const fromVars = pickRoutePair(assembledVars)
+    const cached = agent && typeof agent === 'object' ? agentRoutes.get(agent) : null
+    let fromHeader = { provider: '', model: '' }
+    try {
+      const header = agent && agent.session && typeof agent.session.requestHeader === 'function'
+        ? agent.session.requestHeader()
+        : (agent && agent.session && agent.session.header)
+      fromHeader = pickRoutePair(header && header.config ? header.config : header)
+    } catch { /* ignore */ }
+    const fromOptions = pickRoutePair(agent && agent.options)
+    const fromDefault = pickRoutePair(defaultRecognizeSelection())
+
+    const provider = fromVars.provider || (cached && cached.provider) || fromHeader.provider || fromOptions.provider || fromDefault.provider
+    const model = fromVars.model || (cached && cached.model) || fromHeader.model || fromOptions.model || fromDefault.model
+    const route = { provider, model }
+    if (agent && typeof agent === 'object' && (provider || model)) {
+      agentRoutes.set(agent, route)
+    }
+    return route
+  }
+
+  const resolveAgentRouteContext = (execOrContext, assembledVars = null) => {
+    const agent = execOrContext && execOrContext.agent ? execOrContext.agent : null
+    const routeContext = captureAgentRoute(agent, assembledVars)
+    const s = settingsStore.read()
+    const packs = listAllPacks(false)
+    const globalEnabled = enabledPackIds(s, packs, activePackId())
+    const availableIds = packs.map((p) => p.id)
+    const resolved = resolvePackBinding(s.packBindings, routeContext, globalEnabled, availableIds)
+    return {
+      routeContext,
+      ...resolved,
+    }
+  }
+
+  const listAvailableModels = async () => {
+    try {
+      const llm = ctx.get && ctx.get('llm')
+      if (!llm || typeof llm.listProviders !== 'function') return []
+      const providers = await llm.listProviders()
+      if (!Array.isArray(providers)) return []
+      const out = []
+      const seen = new Set()
+      for (const p of providers) {
+        const pid = typeof p === 'string' ? p : String((p && p.id) || '').trim()
+        if (!pid) continue
+        let models = []
+        try {
+          if (typeof llm.listModels === 'function') {
+            const res = await llm.listModels(pid)
+            if (Array.isArray(res)) models = res
+          }
+        } catch { /* 单 provider 失败不影响其余 */ }
+        for (const m of models) {
+          const mid = typeof m === 'string' ? m : String((m && (m.id || m.model)) || '').trim()
+          if (!mid) continue
+          const key = pid + '\0' + mid
+          if (seen.has(key)) continue
+          seen.add(key)
+          out.push({ provider: pid, model: mid })
+        }
+      }
+      return out
+    } catch {
+      return []
+    }
+  }
+
   ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
     const assembled = await next()
     const s = settingsStore.read()
+    const binding = resolveAgentRouteContext(context, assembled && assembled.variables)
     const section = buildCompanionSection({
       promptEnabled: s.promptEnabled !== false,
       sendMode: normalizeSendMode(s.sendMode),
       sendGear: resolveSendGear(s),
       channel: channels.imChannelOf(context?.agent?.session),
       remoteRender: channels.remoteRenderLikely(),
-      customPrompt: s.companionPrompt || '',
+      customPrompt: binding.companionPrompt || s.companionPrompt || '',
       deliveryOf: channels.deliveryOf,
     })
     if (section) assembled.sections.push(section)
     return assembled
-  })
+  }, { prepend: true })
 
   const embeddingManager = createEmbeddingManager({
     settingsStore,
@@ -216,6 +297,7 @@ export function apply(ctx, config = {}) {
       packsDirNow, activePackId, listAllPacks, packPayload, ...userPack, recognizeSelection,
       defaultRecognizeSelection, reloadMemeStore, enablePack, catalogService, downloader, jobManager,
       recentCaptionUrls, embeddingManager, channels, pluginVersion: PLUGIN_VERSION, pluginRoot: PLUGIN_ROOT,
+      listAvailableModels,
     })
     registerExportRoute(ctx, webServer, { hostGuard, allowLanAccess, activeStore, listAllPacks: () => listAllPacks(false), getAdminDb })
     const { memeSize } = registerPanelRoute(ctx, webServer, { hostGuard, allowLanAccess, config, pluginRoot: PLUGIN_ROOT })
@@ -224,11 +306,11 @@ export function apply(ctx, config = {}) {
 
   // ---- Agent 工具注册（B8：learn_meme / meme_list / meme_update 独立于 webServer） ----
   registerSendMemeChannels(ctx, {
-    sampler, channels, settingsStore, packsDirNow, urlPrefix, recentCaptionUrls, exposureTracker,
+    sampler, channels, settingsStore, packsDirNow, urlPrefix, recentCaptionUrls, exposureTracker, resolveAgentRouteContext,
   })
   registerLearnMemeTool(ctx, {
     registry, activeStore, ensureUserPack: userPack.ensureUserPack, recognizeSelection, getAdminDb,
     allowPrivateHosts: config && config.allowPrivateRemote === true ? true : undefined,
   })
-  registerMaintainTools(ctx, { registry, activeStore, listAllPacks: () => listAllPacks(false), enabledIds, activePackId })
+  registerMaintainTools(ctx, { registry, activeStore, listAllPacks: () => listAllPacks(false), enabledIds, activePackId, resolveAgentRouteContext })
 }

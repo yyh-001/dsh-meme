@@ -62,18 +62,21 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
   const tagStatsOf = typeof options.tagStats === 'function' ? options.tagStats : () => null
   const recentCaptionUrls = options.recentCaptionUrls || (memes && memes.recentCaptionUrls) || null
   const exposureTracker = options.exposureTracker || (memes && memes.exposureTracker) || null
+  const resolveAgentRouteContext = typeof options.resolveAgentRouteContext === 'function'
+    ? options.resolveAgentRouteContext
+    : null
   const enabledPacksOf = typeof options.enabledPacksMeta === 'function'
     ? options.enabledPacksMeta
-    : (memes && typeof memes.enabledPacksMeta === 'function' ? () => memes.enabledPacksMeta() : () => [])
+    : (memes && typeof memes.enabledPacksMeta === 'function' ? (overridePackIds) => memes.enabledPacksMeta(overridePackIds) : () => [])
 
   const chanceBlockedFor = (session) => {
     if (!proactiveGateOf) return false
     try { return proactiveGateOf(session) === false } catch { return false }
   }
 
-  const tagHint = () => {
+  const tagHint = (overridePackIds = null) => {
     try {
-      const stats = tagStatsOf()
+      const stats = tagStatsOf(overridePackIds)
       if (Array.isArray(stats) && stats.length > 0) {
         const top = stats.slice(0, 15).map((s) => s.tag + '(' + s.count + ')').join(' / ')
         return '当前启用图库里的分类(按张数): ' + top
@@ -306,7 +309,13 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
         delivery,
       })
 
-      const searchOpts = packId ? { packId } : {}
+      const routeBinding = resolveAgentRouteContext ? resolveAgentRouteContext(exec) : null
+      const overridePackIds = !packId && routeBinding && routeBinding.matchedRule
+        ? routeBinding.enabledPackIds
+        : null
+      const searchOpts = packId
+        ? { packId }
+        : (overridePackIds ? { overridePackIds } : {})
       const pathMode = (imMode || remoteMode) ? 'im' : (webMode ? 'web' : 'direct')
 
       let keywordMiss = ''
@@ -339,13 +348,13 @@ export function registerSendMemeTool(ctx, memes, sendImage, urlPrefix = null, op
       if (!mood) {
         return {
           ok: false,
-          message: reason || (keywordMiss + ' 要么换个更常见的词,要么给个情绪 tag。' + tagHint()),
+          message: reason || (keywordMiss + ' 要么换个更常见的词,要么给个情绪 tag。' + tagHint(overridePackIds)),
         }
       }
       if (candidates.length === 0) {
         return {
           ok: false,
-          message: reason || (keywordMiss + '情绪「' + mood + '」下也没有图。换一个: ' + tagHint()),
+          message: reason || (keywordMiss + '情绪「' + mood + '」下也没有图。换一个: ' + tagHint(overridePackIds)),
         }
       }
       recordRecentUrls(candidates)

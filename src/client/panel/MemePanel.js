@@ -528,7 +528,7 @@ export function MemePanel() {
     ) : null,
 
     panelTab === 'settings' ? h('div', { key: 'pane-settings', className: 'mk-tab-pane' },
-      h(SettingsTab, { ...settings.settingsTabProps, onPickDir }),
+      h(SettingsTab, { ...settings.settingsTabProps, packs, onPickDir }),
     ) : null,
 
     rootNotice ? h('div', { className: 'notice' }, rootNotice) : null,

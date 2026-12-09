@@ -74,6 +74,11 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
   embeddingJobRef.current = embeddingJob
   const embeddingPollInFlightRef = React.useRef(false)
 
+  // 按 Provider / Model 绑定图库
+  const [packBindings, setPackBindings] = React.useState([])
+  const [availableModels, setAvailableModels] = React.useState([])
+  const [bindingsSaving, setBindingsSaving] = React.useState(false)
+
   // v0.2.x: 脱敏诊断报告
   const [diagnosticsBusy, setDiagnosticsBusy] = React.useState(false)
   const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false)
@@ -112,6 +117,8 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       setDirDraft(String(res.remoteDirUrlSetting || ''))
       setDirMode(dirModeOf(res.remoteDirUrlSetting))
     }
+    if (Array.isArray(res.packBindings)) setPackBindings(res.packBindings)
+    if (Array.isArray(res.availableModels)) setAvailableModels(res.availableModels)
     if (typeof res.locale === 'string' && res.locale) {
       const nextLoc = normalizeLocaleSetting(res.locale)
       setLocaleSetting(nextLoc)
@@ -600,6 +607,30 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
     }
   }
 
+  const onSavePackBindings = async (nextBindings) => {
+    if (bindingsSaving) return false
+    setBindingsSaving(true)
+    try {
+      const res = await apiPost({ op: 'savePackBindings', packBindings: Array.isArray(nextBindings) ? nextBindings : [] })
+      if (!mountedRef.current) return false
+      if (!res || !res.ok) {
+        setRootNotice((locale === 'en' ? 'Save failed: ' : '保存失败: ') + ((res && res.error) || ''))
+        return false
+      }
+      if (Array.isArray(res.packBindings)) setPackBindings(res.packBindings)
+      if (Array.isArray(res.packs)) applyRoot(res)
+      setRootNotice(res.message || (locale === 'en' ? 'Saved model pack binding rules' : '已保存模型图库绑定规则'))
+      return true
+    } catch (e) {
+      if (mountedRef.current) {
+        setRootNotice((locale === 'en' ? 'Save failed: ' : '保存失败: ') + (e && e.message ? e.message : String(e)))
+      }
+      return false
+    } finally {
+      if (mountedRef.current) setBindingsSaving(false)
+    }
+  }
+
   const onSavePacksDir = async (dirArg) => {
     const dir = String(dirArg !== undefined ? dirArg : packsDirInput || '').trim()
     if (!dir) { setRootNotice('扫描目录不能为空'); return }
@@ -647,6 +678,7 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       onTogglePrompt, onSaveCompanionPrompt, setRootNotice,
       agentsOpen, setAgentsOpen, agentsDraft, setAgentsDraft, agentsSaving,
       onOpenAgentsMd: openAgentsMd, onSaveAgentsMd,
+      packBindings, availableModels, bindingsSaving, onSavePackBindings,
     },
     packsDirInput,
     onSavePacksDir,

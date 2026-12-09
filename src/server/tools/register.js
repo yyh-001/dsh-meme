@@ -81,6 +81,7 @@ export function registerSendMemeChannels(ctx, {
   urlPrefix,
   recentCaptionUrls,
   exposureTracker,
+  resolveAgentRouteContext,
 }) {
   const prepareSendPath = async (absPath, { channel = '', mode = '' } = {}) => {
     const s = settingsStore.read()
@@ -107,9 +108,11 @@ export function registerSendMemeChannels(ctx, {
     toolImageOf: channels.toolImageOf,
     remoteRenderOf: channels.remoteRenderLikely,
     deliveryToolOf: channels.deliveryOf,
-    tagStats: () => sampler.tagStats(),
+    tagStats: (overridePackIds) => sampler.tagStats(overridePackIds),
+    enabledPacksMeta: (overridePackIds) => sampler.enabledPacksMeta(overridePackIds),
     recentCaptionUrls,
     exposureTracker,
+    resolveAgentRouteContext,
   })
   const qq = ctx.get && ctx.get('companionQq')
   const sendImage = qq !== undefined && typeof qq.sendImage === 'function' ? (p, c) => qq.sendImage(p, c) : null

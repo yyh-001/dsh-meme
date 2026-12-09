@@ -47,6 +47,7 @@ export function registerMaintainTools(ctx, {
   listAllPacks,
   enabledIds,
   activePackId,
+  resolveAgentRouteContext,
 }) {
   registerToolWhenReady(ctx, 'meme_list', () => ctx.tools.register(defineTool({
     name: 'meme_list',
@@ -61,14 +62,20 @@ export function registerMaintainTools(ctx, {
       schema: { type: 'json' },
       render: (_args, value) => [{ type: 'text', text: value.message }],
     },
-    execute(args) {
+    execute(args, exec) {
       const q = typeof args.q === 'string' ? args.q.trim().toLowerCase() : ''
       const tag = typeof args.tag === 'string' ? args.tag.trim().toLowerCase() : ''
       const packId = typeof args.packId === 'string' ? args.packId.trim() : ''
       const limit = Math.max(1, Math.min(100, Math.floor(Number(args.limit) || 20)))
 
       const allPacks = listAllPacks()
-      const enabledSet = packId ? null : new Set(enabledIds())
+      const routeBinding = !packId && typeof resolveAgentRouteContext === 'function'
+        ? resolveAgentRouteContext(exec)
+        : null
+      const effectiveEnabled = routeBinding && routeBinding.matchedRule
+        ? routeBinding.enabledPackIds
+        : enabledIds()
+      const enabledSet = packId ? null : new Set(effectiveEnabled)
       const packs = allPacks.filter((p) => (packId ? p.id === packId : enabledSet.has(p.id)))
       if (packId && packs.length === 0) return { ok: false, message: '图库不存在: ' + packId }
 
