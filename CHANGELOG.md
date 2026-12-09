@@ -2,7 +2,7 @@
 
 All notable changes to `dsh-meme` are documented in this file.
 
-## [0.2.0] - 2026-12-05
+## [0.2.0] - 2026-12-09
 
 A major architecture, retrieval, UI/UX, and curation milestone building on `v0.1.86` while keeping **zero third-party runtime dependencies** and strict Windows zero-file-lock compatibility.
 
@@ -31,7 +31,13 @@ A major architecture, retrieval, UI/UX, and curation milestone building on `v0.1
   - **#84**: Cleaned timestamp/digit/hash noise out of `file_name` matching, enforced ASCII word-boundary matching (preventing `ai` from matching `tag=daily` / `maid` and `37` from matching timestamp filenames), and tightened long-phrase bigram & synonym anchor thresholds.
   - **#83**: Enabled Windows multi-drive navigation in `browse` API & `DirBrowserModal` (drive quick-switch bar, virtual `此电脑 / This PC` root above drive roots, bare drive normalization `D:` → `D:\`).
   - **#86**: Hardened non-Web / QQBot prompt & tool instructions across all proactive gears (`off`/`auto`/`active`/`always`) to prevent `[表情: ...]` marker leakage in QQBot / `@zaofan/dsh-qqbot`, and added read-only `dshMeme.resolveCaption()` for zero-coupling outbound extensions.
-  - **#82**: Added a direct **Upload Images** primary button and concise quick-start / auto-meme settings shortcut on the Library tab, and clarified `Import Pack (ZIP)`.
+  - **#82**: Added a direct **Upload Images** primary button on the Library tab and clarified `Import Pack (ZIP)`.
+- **Community PRs & Final UX Polish (#87, #88, #89, #90)**
+  - **#87**: React-safe chat meme decorator (never detaches React `TextNode` via `replaceChild`, skips `[data-streaming="true"]` and auto-scans on stream completion, preserves non-text media containers, 4s-cooldown silent index refresh on unresolved misses).
+  - **#88**: Inherit `DSH_HOME` data directory (`DSH_MEME_HOME > DSH_HOME > ~/.dsh`) and delegate HTTP auth to host `connection.requestRejection(req)` when available, with safe fallback to local `hostGuard`.
+  - **#89**: Automatic per-Provider / Model pack bindings (`*` wildcard support with linear zero-ReDoS matcher, `override` / `append` modes, optional custom companion prompt, per-agent `WeakMap` session isolation, and `LAN_ADMIN_ONLY_OPS` protection for `savePackBindings`).
+  - **#90**: Added `inplace` ("原地插入") chat sticker layout mode with live relayout across `inline` / `stacked` / `inplace`.
+  - **Quick Picker UX**: Persisted last selected tab (`All / Recent / Pinned`) across reopen & reload, added configurable **Hover Enlarged Preview** toggle (off by default to keep adjacent stickers unobstructed), and locked picker height across tab switches.
 
 ## [0.1.86] - 2026-11-23
 
