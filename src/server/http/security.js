@@ -32,6 +32,7 @@ export const LAN_ADMIN_ONLY_OPS = new Set([
   'inspectPackHealth',
   'fixPackHealth',
   'getDiagnostics',
+  'savePackBindings',
 ])
 
 export function isLanAdminOnlyOp(op) {
@@ -234,7 +235,13 @@ export function checkConnectionRejection(connection, req, res) {
   if (!connection || typeof connection.requestRejection !== 'function') {
     return { handled: false, denied: false }
   }
-  const status = connection.requestRejection(req)
+  let status
+  try {
+    status = connection.requestRejection(req)
+  } catch {
+    // 宿主连接鉴权异常时回退到本地更严格的 hostGuard，避免崩溃或绕过校验
+    return { handled: false, denied: false }
+  }
   if (!status) return { handled: true, denied: false }
   const code = Number(status) || 403
   const error = code === 401

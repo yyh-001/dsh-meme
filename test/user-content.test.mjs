@@ -31,11 +31,73 @@ mkdirSync(join(home, '.dsh'), { recursive: true })
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+const memesMod = await import('../memes.js')
 const {
   scanRowFor, walkPackImages, ensurePackAt, movePackEntries, isInsidePluginPackage,
-} = await import('../memes.js')
+} = memesMod
+const mod = await import('../index.js')
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png-body')])
+
+function createHost() {
+  const handlers = []
+  const tools = []
+  const disposers = []
+  const webServer = { host: '127.0.0.1', port: 3999, register(r) { handlers.push(r) }, tapIndex() {} }
+  const ctx = {
+    effect(body) {
+      const dispose = body()
+      if (typeof dispose === 'function') disposers.push(dispose)
+      return dispose
+    },
+    on() { return () => {} },
+    get(name) { return name === 'webServer' ? webServer : (name === 'attachments' ? { readImage: async () => attachment } : undefined) },
+    tools: { register(tool) { tools.push(tool) } },
+    agentDefaultModel: null,
+  }
+  return {
+    ctx,
+    handlers,
+    tools,
+    dispose() {
+      for (const fn of disposers.splice(0)) {
+        try { fn() } catch { /* ignore */ }
+      }
+    },
+  }
+}
+
+let attachment = null
+
+const host = createHost()
+// 先建包再 apply:memeRoot 指向不存在的目录会被 resolveActiveRoot 回落成插件包内的
+// 内置图库,后面的断言就全错了(历史注释:isPackDir 只认有 index.db 的目录)。
+// 注意:所有顶层 await import 必须在首个 test() 之前完成,避免 Node 24.22+ 中
+// 顶层 suite 在 mid-file await 期间提前 bootstrap 导致后续 after() 过早清理 home。
+ensurePackAt(join(home, 'api-pack'), { id: 'api-pack', name: '接口测试图库' })
+mod.apply(host.ctx, { memeRoot: join(home, 'api-pack') })
+const api = host.handlers.find((h) => h.path === '/dsh-memes-api')
+assert.ok(api, '应注册管理 API')
+const learn = host.tools.find((t) => t.name === 'learn_meme')
+assert.ok(learn, '应注册 learn_meme')
+
+const callApi = (method, body) => new Promise((resolve_, reject) => {
+  const req = new EventEmitter()
+  req.method = method
+  req.url = '/'
+  req.headers = { host: '127.0.0.1:3999' }
+  const res = {
+    statusCode: null, body: null,
+    writeHead(status) { res.statusCode = status },
+    end(b) { res.body = String(b); resolve_(res) },
+  }
+  api.handler(req, res).catch(reject)
+  process.nextTick(() => {
+    if (body) req.emit('data', Buffer.from(JSON.stringify(body)))
+    req.emit('end')
+  })
+})
+const post = (body) => callApi('POST', body)
 
 // ---------- 纯函数 ----------
 
@@ -120,53 +182,6 @@ test('movePackEntries:文件+索引行搬到 memes/<tag>/,源删除,撞名加缀
 })
 
 // ---------- 管理接口 ----------
-
-const memesMod = await import('../memes.js')
-
-function createHost() {
-  const handlers = []
-  const tools = []
-  const webServer = { host: '127.0.0.1', port: 3999, register(r) { handlers.push(r) }, tapIndex() {} }
-  const ctx = {
-    effect(body) { return body() },
-    on() { return () => {} },
-    get(name) { return name === 'webServer' ? webServer : (name === 'attachments' ? { readImage: async () => attachment } : undefined) },
-    tools: { register(tool) { tools.push(tool) } },
-    agentDefaultModel: null,
-  }
-  return { ctx, handlers, tools }
-}
-
-let attachment = null
-
-const host = createHost()
-const mod = await import('../index.js')
-// 先建包再 apply:memeRoot 指向不存在的目录会被 resolveActiveRoot 回落成插件包内的
-// 内置图库,后面的断言就全错了(历史注释:isPackDir 只认有 index.db 的目录)。
-ensurePackAt(join(home, 'api-pack'), { id: 'api-pack', name: '接口测试图库' })
-mod.apply(host.ctx, { memeRoot: join(home, 'api-pack') })
-const api = host.handlers.find((h) => h.path === '/dsh-memes-api')
-assert.ok(api, '应注册管理 API')
-const learn = host.tools.find((t) => t.name === 'learn_meme')
-assert.ok(learn, '应注册 learn_meme')
-
-const callApi = (method, body) => new Promise((resolve_, reject) => {
-  const req = new EventEmitter()
-  req.method = method
-  req.url = '/'
-  req.headers = { host: '127.0.0.1:3999' }
-  const res = {
-    statusCode: null, body: null,
-    writeHead(status) { res.statusCode = status },
-    end(b) { res.body = String(b); resolve_(res) },
-  }
-  api.handler(req, res).catch(reject)
-  process.nextTick(() => {
-    if (body) req.emit('data', Buffer.from(JSON.stringify(body)))
-    req.emit('end')
-  })
-})
-const post = (body) => callApi('POST', body)
 
 test('scanPack:手动塞进目录的图片入库,分类取目录名;重复扫描幂等', async () => {
   const root = join(home, 'api-pack')
@@ -285,16 +300,17 @@ test('upload:当前图库在插件包内时改写「我的收藏」并自动启�
     // 「我的收藏」已自动启用
     assert.ok(body.packs.some((p) => p.id === 'dsh-meme-user' && p.enabled === true), JSON.stringify(body.packs.map((p) => [p.id, p.enabled])))
   } finally {
+    volatileHost.dispose()
     rmrf(volatileDir)
   }
 })
 
 after(() => {
+  host.dispose()
   try { rmSync(join(repoRoot, 'memes', '.volatile-test'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* 锁没放开就算了 */ }
   try {
     rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   } catch {
-    // adminDb 对包外图库是常驻连接(openIndexWriter 的设计),进程不退就删不掉
-    // temp home;留给系统清理临时目录,不算失败。
+    // 兜底:部分系统若残留文件句柄,留给系统清理临时目录,不算失败。
   }
 })

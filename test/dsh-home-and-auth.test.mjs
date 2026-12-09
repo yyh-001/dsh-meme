@@ -102,6 +102,13 @@ test('createScopedHostGuard: 优先委托 connection.requestRejection，无服�
   const resDeny = makeMockRes()
   assert.equal(guardNoConn.denyNonLoopback({ headers: { host: 'evil.example' } }, resDeny), true)
   assert.equal(resDeny.statusCode, 403)
+
+  // 宿主 connection.requestRejection 抛异常时回退到本地 hostGuard（不放行未信任来源）
+  const guardThrow = createScopedHostGuard({}, { getConnection: () => ({ requestRejection() { throw new Error('boom') } }) })
+  const resThrowDeny = makeMockRes()
+  assert.equal(guardThrow.denyNonLoopback({ headers: { host: 'evil.example' } }, resThrowDeny), true)
+  assert.equal(resThrowDeny.statusCode, 403)
+  assert.equal(guardThrow.denyNonLoopback({ headers: { host: '127.0.0.1:3082' } }, makeMockRes()), false)
 })
 
 test('apply(ctx): 继承 DSH_HOME 并经由宿主 connection.requestRejection 鉴权 /dsh-memes-api', async () => {

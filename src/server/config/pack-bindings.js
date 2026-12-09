@@ -19,8 +19,28 @@ function cleanStr(value, maxLen = 200) {
   return String(value == null ? '' : value).trim().slice(0, maxLen)
 }
 
-function escapeRegExp(text) {
-  return text.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+/** 线性时间 `*` 通配匹配（双指针回溯，无正则 ReDoS 风险）。 */
+function globMatch(pattern, text) {
+  let pi = 0
+  let ti = 0
+  let starIdx = -1
+  let matchIdx = 0
+  while (ti < text.length) {
+    if (pi < pattern.length && pattern[pi] === text[ti]) {
+      pi++
+      ti++
+    } else if (pi < pattern.length && pattern[pi] === '*') {
+      starIdx = pi++
+      matchIdx = ti
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1
+      ti = ++matchIdx
+    } else {
+      return false
+    }
+  }
+  while (pi < pattern.length && pattern[pi] === '*') pi++
+  return pi === pattern.length
 }
 
 /**
@@ -77,9 +97,7 @@ export function matchModelPattern(pattern, model, provider = '') {
   if (!pat.includes('*')) {
     return candidates.includes(pat)
   }
-  const regexStr = '^' + pat.split('*').map(escapeRegExp).join('.*') + '$'
-  const re = new RegExp(regexStr)
-  return candidates.some((cand) => re.test(cand))
+  return candidates.some((cand) => globMatch(pat, cand))
 }
 
 /**

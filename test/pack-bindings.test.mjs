@@ -84,6 +84,10 @@ test('pack-bindings: 优先级矩阵、通配符、override/append 与失效包�
   assert.equal(matchModelPattern('google/gemini-*', 'gemini-2.5-pro', 'google'), true)
   assert.equal(matchModelPattern('GEMINI-2.5-PRO', 'gemini-2.5-pro', 'google'), true)
   assert.equal(matchModelPattern('deepseek-*', 'gemini-2.5-pro', 'google'), false)
+  // 防 ReDoS：多连续通配符在长不匹配输入下仍线性完成
+  const t0 = Date.now()
+  assert.equal(matchModelPattern('a*a*a*a*a*a*a*a*a*a*b', 'a'.repeat(80), 'p'), false)
+  assert.ok(Date.now() - t0 < 200, '多通配模式匹配不应出现指数回溯')
 
   const bindings = normalizePackBindings([
     { id: 'r-prov', provider: 'google', packIds: ['pack-prov'], mode: 'override' },

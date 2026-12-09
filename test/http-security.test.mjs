@@ -108,10 +108,11 @@ test('ADR-003 局域网分权:LAN 允许只读/非高危 op,默认拦截高危�
   assert.match(evilRes.body, /允许局域网访问图库/)
   assert.match(evilRes.body, /DSH_MEME_TRUSTED_HOSTS/)
 
-  // 全部 9 个高危管理 op 在 LAN IP 下被 denyAdminNonLoopback 拦截
+  // 全部高危管理 op 在 LAN IP 下被 denyAdminNonLoopback 拦截
   const expectedAdminOps = [
     'browse', 'setAgentsMd', 'setPacksDir', 'setMemeRoot',
     'deleteMemePack', 'importMemePack', 'createMemePack', 'delete', 'deleteTag',
+    'savePackBindings',
   ]
   for (const op of expectedAdminOps) {
     assert.equal(LAN_ADMIN_ONLY_OPS.has(op), true, op + ' 应在 LAN_ADMIN_ONLY_OPS 中')
