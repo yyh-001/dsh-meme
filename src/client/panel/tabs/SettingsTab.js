@@ -520,17 +520,20 @@ export function SettingsTab({
               h('select', {
                 value: layoutMode,
                 onChange: (e) => onPickLayoutMode(e.target.value),
-                title: '图文同一条消息时怎么排:并排紧凑省纵向空间;独占一行正文按正常宽度铺开',
+                title: '图文同一条消息时怎么排:并排紧凑省纵向空间;独占一行置顶;原地插入随正文任意位置显示',
                 style: { flex: 1, minWidth: 160 },
               },
                 h('option', { value: 'inline' }, '并排(默认,紧凑)'),
-                h('option', { value: 'stacked' }, '独占一行(正文铺开)'),
+                h('option', { value: 'stacked' }, '独占一行(置顶,正文铺开)'),
+                h('option', { value: 'inplace' }, '原地插入(随正文位置)'),
               ),
             ),
             h('div', { className: 'mm-setting-hint' },
-              layoutMode === 'stacked'
-                ? '表情图独占一行在上,正文按正常宽度铺开在下'
-                : '表情图与正文并排,短消息更紧凑'),
+              layoutMode === 'inplace'
+                ? '表情图直接插入 [表情: ...] 所在位置,可在文首、段中、文末任意穿插'
+                : layoutMode === 'stacked'
+                  ? '表情图独占一行在上,正文按正常宽度铺开在下'
+                  : '表情图与正文并排,短消息更紧凑'),
           ),
 
           h('div', { className: 'mm-setting-item' },

@@ -12,7 +12,7 @@ export const DEFAULT_SEND_CHANCE = 30
 
 export const SEND_GEARS = ['off', 'auto', 'active', 'always']
 
-export const LAYOUT_MODES = ['inline', 'stacked']
+export const LAYOUT_MODES = ['inline', 'stacked', 'inplace']
 
 /** 设置页可选的 QQ 发送长边；默认 300 落在 QQ 经验区间 200-450 的中间。 */
 export const QQ_SEND_EDGES = [200, 300, 400, 450]

@@ -169,9 +169,9 @@ export function createSettingsHandlers(deps) {
 
     setLayoutMode(body) {
       const mode = String(body.layoutMode == null ? '' : body.layoutMode).trim()
-      if (!LAYOUT_MODES.includes(mode)) throw new Error('排布方式只能是 inline / stacked')
+      if (!LAYOUT_MODES.includes(mode)) throw new Error('排布方式只能是 inline / stacked / inplace')
       settingsStore.write({ layoutMode: mode })
-      const label = mode === 'stacked' ? '独占一行' : '并排'
+      const label = mode === 'stacked' ? '独占一行' : mode === 'inplace' ? '原地插入' : '并排'
       return { ok: true, ...packPayload(), message: '表情排布已改为「' + label + '」' }
     },
 

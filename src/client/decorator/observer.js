@@ -14,6 +14,7 @@
 import { absAppPath, absMemeUrl } from '../app-base.js'
 import {
   memeIndexListeners,
+  memeLayoutListeners,
   getMemeLayoutMode,
   setMemeLayoutMode,
   recentCaptionUrls,
@@ -208,18 +209,25 @@ export function installMemeDecorator(ctx) {
   let lastMissRefreshAt = 0
   let disposed = false
 
-  // 纯表情不改 node 模式：parentElement -> { node, rawText }
+  // 纯表情不改 node 模式：parentElement -> { node, rawText, imgs }
   const pureNodeByParent = new WeakMap()
   // 混合文本 / 降级不摘离 node 模式：TextNode -> { parent, expectedValue, originalText, generated, hasMiss }
   const decoratedNodeMeta = new WeakMap()
+  // 表情图挂载元信息：HTMLImageElement -> { row, parent, ghost, isPure }，用于 inplace / inline / stacked 实时切换重排
+  const imgPlacementMeta = new WeakMap()
+  const placedImgs = new Set()
   // 记录曾发生未命中降级的原始 TextNode，方便静默刷新索引后自动补图
   const missedNodes = new Set()
 
   const findMemeUrl = (desc) => matchDesc(desc, memeIndex, memeSearch, recentCaptionUrls)
 
+  const hasOwnedMemeImg = (el) => Boolean(
+    el && typeof el.querySelector === 'function' && el.querySelector('img[data-meme-img]')
+  )
+
   const unhideStale = (start) => {
     for (let el = start; el; el = el.parentElement) {
-      if (el.dataset && el.dataset.memeEmpty && hasVisibleContent(el, pureNodeByParent)) {
+      if (el.dataset && el.dataset.memeEmpty && (hasVisibleContent(el, pureNodeByParent) || hasOwnedMemeImg(el))) {
         delete el.dataset.memeEmpty
         el.style.display = ''
       }
@@ -234,9 +242,11 @@ export function installMemeDecorator(ctx) {
     if (meta) {
       const targetParent = meta.parent || parent
       for (const gen of meta.generated) {
-        if (gen && gen.parentElement === targetParent) {
-          targetParent.removeChild(gen)
+        if (gen && gen.parentElement) {
+          gen.parentElement.removeChild(gen)
         }
+        placedImgs.delete(gen)
+        imgPlacementMeta.delete(gen)
       }
       if (restoreOriginal && (node.nodeValue || '') === meta.expectedValue) {
         node.nodeValue = meta.originalText
@@ -250,6 +260,13 @@ export function installMemeDecorator(ctx) {
     if (parent && parent.dataset && parent.dataset.memePure === '1') {
       const pure = pureNodeByParent.get(parent)
       if (!pure || pure.node === node) {
+        if (pure && Array.isArray(pure.imgs)) {
+          for (const img of pure.imgs) {
+            if (img && img.parentElement) img.parentElement.removeChild(img)
+            placedImgs.delete(img)
+            imgPlacementMeta.delete(img)
+          }
+        }
         pureNodeByParent.delete(parent)
         delete parent.dataset.memePure
         delete parent.dataset.memeDecorated
@@ -335,6 +352,8 @@ export function installMemeDecorator(ctx) {
     disposed = true
     memeIndexGeneration++
     memeIndexListeners.delete(refreshMemeIndex)
+    memeLayoutListeners.delete(relayoutAllPlacedImgs)
+    placedImgs.clear()
     missedNodes.clear()
     if (memeIndexController) memeIndexController.abort()
   }, 'dsh-expression-entry: meme index')
@@ -381,7 +400,7 @@ export function installMemeDecorator(ctx) {
         if (el.dataset.memeDecorated) revived.push(el)
         delete el.dataset.memeDecorated
       }
-      if (el.dataset.memeEmpty && hasVisibleContent(el, pureNodeByParent)) {
+      if (el.dataset.memeEmpty && (hasVisibleContent(el, pureNodeByParent) || hasOwnedMemeImg(el))) {
         delete el.dataset.memeEmpty
         el.style.display = ''
       }
@@ -389,26 +408,146 @@ export function installMemeDecorator(ctx) {
     return revived
   }
 
-  const mountImgsAndHideEmpty = (parent, row, imgs) => {
-    if (!row || imgs.length === 0) return
-    const kind = row.getAttribute('data-chat-flow-kind')
-    if (kind === 'user' || kind === 'steering') {
-      for (const img of imgs) img.style.marginLeft = 'auto'
-    }
+  const findRowTopAnchor = (row) => {
     let anchor = row.querySelector('[data-slot="conversation.chat.node"]')
     while (anchor && anchor.parentElement && anchor.parentElement !== row) anchor = anchor.parentElement
     if (!anchor || anchor === row) anchor = row.firstChild
-    for (const img of imgs) row.insertBefore(img, anchor)
-    if (getMemeLayoutMode() === 'stacked') row.setAttribute('data-meme-layout', 'stacked')
+    return anchor
+  }
+
+  const hideEmptyAncestors = (parent, row) => {
     let el = parent
     while (el && el !== row) {
-      if (!hasVisibleContent(el, pureNodeByParent)) {
+      if (!hasVisibleContent(el, pureNodeByParent) && !hasOwnedMemeImg(el)) {
         el.style.display = 'none'
         el.dataset.memeEmpty = '1'
       }
       el = el.parentElement
     }
   }
+
+  const findPureEmptyRoot = (parent, row) => {
+    let emptyRoot = null
+    let el = parent
+    while (el && el !== row) {
+      if (!hasVisibleContent(el, pureNodeByParent)) {
+        emptyRoot = el
+        el = el.parentElement
+      } else {
+        break
+      }
+    }
+    return emptyRoot
+  }
+
+  const setAutoMarginLeft = (img, enable) => {
+    if (enable) img.style.marginLeft = 'auto'
+    else if (img.style.marginLeft) img.style.marginLeft = ''
+  }
+
+  const mountImgsAndHideEmpty = (parent, row, entries, modeOverride) => {
+    if (!entries || entries.length === 0) return
+    const normalized = entries.map((item) => (
+      item && item.img
+        ? item
+        : { img: item, ghost: null, isPure: true }
+    ))
+    for (const entry of normalized) {
+      imgPlacementMeta.set(entry.img, {
+        row,
+        parent,
+        ghost: entry.ghost || null,
+        isPure: Boolean(entry.isPure),
+      })
+      placedImgs.add(entry.img)
+    }
+    if (!row) return
+
+    const mode = modeOverride || getMemeLayoutMode()
+    const kind = row.getAttribute('data-chat-flow-kind')
+    const isUserSide = kind === 'user' || kind === 'steering'
+
+    if (mode === 'inplace') {
+      row.setAttribute('data-meme-layout', 'inplace')
+      for (const { img, ghost, isPure } of normalized) {
+        if (!isPure && ghost && ghost.parentElement === parent) {
+          setAutoMarginLeft(img, false)
+          parent.insertBefore(img, ghost)
+          continue
+        }
+        const emptyRoot = findPureEmptyRoot(parent, row)
+        if (emptyRoot && emptyRoot.parentElement) {
+          const mountHost = emptyRoot.parentElement
+          // 若同一空气泡内先前已挂了原地纯表情图（如连续两段纯表情无文字），一并提到 emptyRoot 外侧避免随气泡一起被隐藏
+          if (typeof emptyRoot.querySelectorAll === 'function') {
+            for (const existing of [...emptyRoot.querySelectorAll('img[data-meme-img]')]) {
+              if (existing === img) continue
+              setAutoMarginLeft(existing, isUserSide && mountHost === row)
+              mountHost.insertBefore(existing, emptyRoot)
+            }
+          }
+          setAutoMarginLeft(img, isUserSide && mountHost === row)
+          mountHost.insertBefore(img, emptyRoot)
+          emptyRoot.style.display = 'none'
+          emptyRoot.dataset.memeEmpty = '1'
+          unhideStale(mountHost)
+        } else if (parent && parent.parentElement) {
+          setAutoMarginLeft(img, isUserSide && parent.parentElement === row)
+          parent.parentElement.insertBefore(img, parent)
+          unhideStale(parent.parentElement)
+        }
+      }
+      unhideStale(parent)
+      hideEmptyAncestors(parent, row)
+      return
+    }
+
+    // inline / stacked：提至行首，按模式翻 data-meme-layout
+    for (const { img } of normalized) setAutoMarginLeft(img, isUserSide)
+    const anchor = findRowTopAnchor(row)
+    for (const { img } of normalized) row.insertBefore(img, anchor)
+    if (mode === 'stacked') row.setAttribute('data-meme-layout', 'stacked')
+    else row.removeAttribute('data-meme-layout')
+    hideEmptyAncestors(parent, row)
+  }
+
+  const relayoutAllPlacedImgs = (mode) => {
+    const groups = new Map()
+    const parentsToReset = new Set()
+    for (const img of [...placedImgs]) {
+      if (!img || !img.isConnected) {
+        placedImgs.delete(img)
+        imgPlacementMeta.delete(img)
+        continue
+      }
+      const meta = imgPlacementMeta.get(img)
+      if (!meta || !meta.row || !meta.parent || !meta.parent.isConnected) continue
+      parentsToReset.add(meta.parent)
+      let bucket = groups.get(meta.parent)
+      if (!bucket) {
+        bucket = { parent: meta.parent, row: meta.row, entries: [] }
+        groups.set(meta.parent, bucket)
+      }
+      bucket.entries.push({ img, ghost: meta.ghost, isPure: meta.isPure })
+    }
+    // 切换前先释放旧的空容器隐藏态，避免切回 inplace 时祖先仍被旧模式锁隐藏
+    for (const p of parentsToReset) {
+      let el = p
+      while (el) {
+        if (el.dataset && el.dataset.memeEmpty) {
+          delete el.dataset.memeEmpty
+          el.style.display = ''
+        }
+        if (el.matches && el.matches('[data-time-hover-root],[data-chat-flow-key]')) break
+        el = el.parentElement
+      }
+    }
+    for (const { parent, row, entries } of groups.values()) {
+      mountImgsAndHideEmpty(parent, row, entries, mode)
+    }
+  }
+
+  memeLayoutListeners.add(relayoutAllPlacedImgs)
 
   const decorateMemeNodes = (nodes, forceDedupe) => {
     let decoratedAny = false
@@ -482,10 +621,14 @@ export function installMemeDecorator(ctx) {
       if (isPureMemeNode) {
         parent.dataset.memeDecorated = '1'
         parent.dataset.memePure = '1'
-        pureNodeByParent.set(parent, { node, rawText: text })
-        decoratedAny = true
         const imgs = resolvedHits.map(({ hit, src }) => createMemeImgElement(src, hit))
-        mountImgsAndHideEmpty(parent, row, imgs)
+        pureNodeByParent.set(parent, { node, rawText: text, imgs })
+        decoratedAny = true
+        mountImgsAndHideEmpty(
+          parent,
+          row,
+          imgs.map((img) => ({ img, ghost: null, isPure: true })),
+        )
         continue
       }
 
@@ -494,7 +637,7 @@ export function installMemeDecorator(ctx) {
       decoratedAny = true
       const prefix = text.slice(0, matches[0].index)
       const generated = []
-      const imgs = []
+      const imgEntries = []
       const meta = {
         parent,
         expectedValue: prefix,
@@ -515,9 +658,11 @@ export function installMemeDecorator(ctx) {
         const { hit, src } = resolvedHits[i]
         if (src) {
           const img = createMemeImgElement(src, hit)
-          imgs.push(img)
+          const ghost = ghostFor(hit[0])
           if (!row) insertSibling(img)
-          insertSibling(ghostFor(hit[0]))
+          else generated.push(img)
+          insertSibling(ghost)
+          imgEntries.push({ img, ghost, isPure: false })
         } else {
           const at = hit[0].indexOf(']') - hit[1].length
           insertSibling(ghostFor(hit[0].slice(0, at)))
@@ -540,7 +685,7 @@ export function installMemeDecorator(ctx) {
         missedNodes.add(node)
       }
 
-      mountImgsAndHideEmpty(parent, row, imgs)
+      mountImgsAndHideEmpty(parent, row, imgEntries)
     }
 
     if (forceDedupe) dedupeMemeImages(null)
