@@ -167,6 +167,18 @@ export function createSettingsHandlers(deps) {
       }
     },
 
+    setPickerHoverPreview(body) {
+      const enabled = body.enabled !== false
+      settingsStore.write({ pickerHoverPreview: enabled })
+      return {
+        ok: true,
+        ...packPayload(),
+        message: enabled
+          ? '已开启:快捷选图悬浮大图预览'
+          : '已关闭:快捷选图悬浮大图预览',
+      }
+    },
+
     setLayoutMode(body) {
       const mode = String(body.layoutMode == null ? '' : body.layoutMode).trim()
       if (!LAYOUT_MODES.includes(mode)) throw new Error('排布方式只能是 inline / stacked / inplace')

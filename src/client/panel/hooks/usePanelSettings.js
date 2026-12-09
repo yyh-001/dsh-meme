@@ -6,7 +6,7 @@ import React from 'react'
 import { QQ_SEND_EDGES, QQ_SEND_DEFAULT_EDGE } from '../../../shared/constants.js'
 import { REMOTE_DIR_PRESET_LABELS } from '../../../shared/mirrors.js'
 import { normalizeLocaleSetting, resolveLocale } from '../../../shared/i18n.js'
-import { setMemeLayoutMode, setMemeLocale } from '../../api.js'
+import { getPickerCache, setPickerCache, setMemeLayoutMode, setMemeLocale } from '../../api.js'
 import { useSettingAction } from './useSettingAction.js'
 
 const DIR_MODE_LABELS = { ...REMOTE_DIR_PRESET_LABELS, custom: '自定义地址' }
@@ -45,6 +45,7 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
   const [sendGear, setSendGear] = React.useState('auto')
   const [pickerSendOnClick, setPickerSendOnClick] = React.useState(true)
   const [pickerAttachImage, setPickerAttachImage] = React.useState(false)
+  const [pickerHoverPreview, setPickerHoverPreview] = React.useState(true)
   const [layoutMode, setLayoutMode] = React.useState('inline')
   const [allowLan, setAllowLan] = React.useState(false)
   const [recognizeProvider, setRecognizeProvider] = React.useState('')
@@ -100,6 +101,7 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
     setSendGear(res.sendGear === 'off' || res.sendGear === 'active' || res.sendGear === 'always' ? res.sendGear : 'auto')
     setPickerSendOnClick(res.pickerSendOnClick !== false)
     setPickerAttachImage(res.pickerAttachImage === true)
+    setPickerHoverPreview(res.pickerHoverPreview !== false)
     setLayoutMode(res.layoutMode === 'stacked' || res.layoutMode === 'inplace' ? res.layoutMode : 'inline')
     setMemeLayoutMode(res.layoutMode)
     setAllowLan(res.allowLanAccess === true)
@@ -334,6 +336,19 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       optimistic: () => setPickerAttachImage(next),
       rollback: () => setPickerAttachImage(prev),
       fallbackMessage: next ? '已开启点图附图' : '已关闭点图附图',
+    })
+  }
+  const onTogglePickerHoverPreview = (next) => {
+    const prev = pickerHoverPreview
+    const syncCache = (value) => {
+      const cached = getPickerCache()
+      if (cached) setPickerCache({ ...cached, pickerHoverPreview: value })
+    }
+    return runSettingAction({
+      payload: { op: 'setPickerHoverPreview', enabled: next },
+      optimistic: () => { setPickerHoverPreview(next); syncCache(next) },
+      rollback: () => { setPickerHoverPreview(prev); syncCache(prev) },
+      fallbackMessage: next ? '已开启悬浮大图预览' : '已关闭悬浮大图预览',
     })
   }
   const onPickLayoutMode = (mode) => {
@@ -669,7 +684,8 @@ export function usePanelSettings({ apiGet, apiPost, applyRoot, setRootNotice }) 
       embeddingJob, hasRunningEmbeddingJob,
       onToggleEmbedding, onSaveEmbedding, onTestEmbedding, onSyncEmbeddings,
       sendGear, onPickSendGear,
-      pickerSendOnClick, pickerAttachImage, onTogglePickerSend, onTogglePickerAttach,
+      pickerSendOnClick, pickerAttachImage, pickerHoverPreview,
+      onTogglePickerSend, onTogglePickerAttach, onTogglePickerHoverPreview,
       layoutMode, onPickLayoutMode,
       allowLan, onToggleAllowLan,
       diagnosticsBusy, diagnosticsOpen, setDiagnosticsOpen, diagnosticsText,

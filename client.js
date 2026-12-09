@@ -2936,7 +2936,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         packs: [],
         memes: [],
         pickerSendOnClick: true,
-        pickerAttachImage: false
+        pickerAttachImage: false,
+        pickerHoverPreview: true
       });
       const [loaded, setLoaded] = react_default.useState(() => !!getPickerCache());
       const [attachedCount, setAttachedCount] = react_default.useState(0);
@@ -3002,7 +3003,8 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             packs: Array.isArray(res.packs) ? res.packs : [],
             memes: Array.isArray(res.memes) ? res.memes : [],
             pickerSendOnClick: res.pickerSendOnClick !== false,
-            pickerAttachImage: res.pickerAttachImage === true
+            pickerAttachImage: res.pickerAttachImage === true,
+            pickerHoverPreview: res.pickerHoverPreview !== false
           };
           setPickerCache(next);
           if (typeof res.locale === "string" && res.locale) setMemeLocale(res.locale);
@@ -3182,7 +3184,17 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           pickingRef.current = false;
         }
       }, []);
+      const hoverPreviewEnabled = data.pickerHoverPreview !== false;
+      const hoverPreviewEnabledRef = react_default.useRef(hoverPreviewEnabled);
+      hoverPreviewEnabledRef.current = hoverPreviewEnabled;
+      react_default.useEffect(() => {
+        if (!hoverPreviewEnabled) hoverStore.set(null);
+      }, [hoverPreviewEnabled, hoverStore]);
       const onCellEnter = react_default.useCallback((m, e) => {
+        if (!hoverPreviewEnabledRef.current) {
+          hoverStore.set(null);
+          return;
+        }
         try {
           const cellEl = e.currentTarget;
           hoverStore.set({ meme: m, cellEl, cellRect: cellEl.getBoundingClientRect() });
@@ -3437,7 +3449,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             fallbackAriaLabel: t("picker.title")
           })
         ),
-        h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef, locale })
+        h(HoverPreview, { open: open && hoverPreviewEnabled, hoverStore, keepRef, placePreviewRef, locale })
       );
     }
     function MemeBoardGate(props) {
@@ -4297,6 +4309,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const [sendGear, setSendGear] = react_default.useState("auto");
       const [pickerSendOnClick, setPickerSendOnClick] = react_default.useState(true);
       const [pickerAttachImage, setPickerAttachImage] = react_default.useState(false);
+      const [pickerHoverPreview, setPickerHoverPreview] = react_default.useState(true);
       const [layoutMode, setLayoutMode] = react_default.useState("inline");
       const [allowLan, setAllowLan] = react_default.useState(false);
       const [recognizeProvider, setRecognizeProvider] = react_default.useState("");
@@ -4344,6 +4357,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         setSendGear(res.sendGear === "off" || res.sendGear === "active" || res.sendGear === "always" ? res.sendGear : "auto");
         setPickerSendOnClick(res.pickerSendOnClick !== false);
         setPickerAttachImage(res.pickerAttachImage === true);
+        setPickerHoverPreview(res.pickerHoverPreview !== false);
         setLayoutMode(res.layoutMode === "stacked" || res.layoutMode === "inplace" ? res.layoutMode : "inline");
         setMemeLayoutMode(res.layoutMode);
         setAllowLan(res.allowLanAccess === true);
@@ -4581,6 +4595,25 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           optimistic: () => setPickerAttachImage(next),
           rollback: () => setPickerAttachImage(prev),
           fallbackMessage: next ? "已开启点图附图" : "已关闭点图附图"
+        });
+      };
+      const onTogglePickerHoverPreview = (next) => {
+        const prev = pickerHoverPreview;
+        const syncCache = (value) => {
+          const cached = getPickerCache();
+          if (cached) setPickerCache({ ...cached, pickerHoverPreview: value });
+        };
+        return runSettingAction({
+          payload: { op: "setPickerHoverPreview", enabled: next },
+          optimistic: () => {
+            setPickerHoverPreview(next);
+            syncCache(next);
+          },
+          rollback: () => {
+            setPickerHoverPreview(prev);
+            syncCache(prev);
+          },
+          fallbackMessage: next ? "已开启悬浮大图预览" : "已关闭悬浮大图预览"
         });
       };
       const onPickLayoutMode = (mode) => {
@@ -4955,8 +4988,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           onPickSendGear,
           pickerSendOnClick,
           pickerAttachImage,
+          pickerHoverPreview,
           onTogglePickerSend,
           onTogglePickerAttach,
+          onTogglePickerHoverPreview,
           layoutMode,
           onPickLayoutMode,
           allowLan,
@@ -6781,8 +6816,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onPickSendGear,
       pickerSendOnClick,
       pickerAttachImage,
+      pickerHoverPreview = true,
       onTogglePickerSend,
       onTogglePickerAttach,
+      onTogglePickerHoverPreview,
       layoutMode,
       onPickLayoutMode,
       allowLan,
@@ -7333,6 +7370,21 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
                   "div",
                   { className: "mm-setting-hint" },
                   pickerAttachImage ? "点图时把这张图挂进输入框附件,AI 能直接看到原图(消息里不再重复显示同一张标记图);关掉「点图直接发送」后可连续点多张" : "只把 [表情: 描述] 发给模型,AI 只能靠描述猜图"
+                ),
+                h(
+                  "div",
+                  { className: "row", style: { marginTop: 4 } },
+                  switchEl(
+                    pickerHoverPreview,
+                    pickerHoverPreview ? isEn ? "Click to disable hover preview" : "点击关闭:划过表情时不再弹出大图预览" : isEn ? "Click to enable hover preview" : "点击开启:划过表情时弹出大图与描述预览",
+                    onTogglePickerHoverPreview
+                  ),
+                  h("span", { style: { fontSize: 12 } }, isEn ? "Hover Enlarged Preview" : "悬浮大图预览")
+                ),
+                h(
+                  "div",
+                  { className: "mm-setting-hint" },
+                  pickerHoverPreview ? isEn ? "Show an enlarged preview card when hovering or navigating stickers in the picker" : "鼠标划过或键盘切换表情时弹出大图与描述预览;觉得遮挡相邻表情可关闭" : isEn ? "Hover enlarged preview is disabled; stickers stay unobstructed in the picker" : "已关闭悬浮大图预览,浏览表情网格时不再弹出浮层遮挡"
                 )
               ),
               h(

@@ -537,6 +537,25 @@ test('MemeBoard: 全部/最近/收藏模式、★/Alt+Click/P 收藏不误发、
     assert.equal(byClass(tree, 'mp-mode')[2].props['aria-selected'], 'true', '重新打开悬浮窗应记住上次的「收藏」tab')
     assert.equal(byClass(tree, 'mp-cell').length, 3, '恢复「收藏」tab 后应直接展示收藏表情')
 
+    // 关闭悬浮大图预览（pickerHoverPreview: false）后，划过格子不再弹出 .mp-hover
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, packs: [{ id: 'p1', name: '测试库', count: sampleMemes.length }], memes: sampleMemes, pickerSendOnClick: false, pickerHoverPreview: false }),
+    })
+    byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+    h.evalTree(overlaySlot.render(props))
+    await new Promise((ok) => setTimeout(ok, 180))
+    assert.equal(h.evalTree(overlaySlot.render(props)), null)
+    byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+    h.evalTree(overlaySlot.render(props))
+    await h.flush(3)
+    tree = h.evalTree(overlaySlot.render(props))
+    const cell0 = byClass(tree, 'mp-cell')[0]
+    cell0.props.onPointerEnter({ currentTarget: mockCellEls[0] })
+    const noHoverTree = h.evalTree(overlaySlot.render(props))
+    assert.equal(byClass(noHoverTree, 'mp-hover').length, 0, '关闭悬浮大图预览后划过表情不应弹出 .mp-hover')
+
     h.unmountAll()
   } finally {
     if (prevStorage === undefined) delete globalThis.localStorage

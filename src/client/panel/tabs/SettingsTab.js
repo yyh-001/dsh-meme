@@ -68,8 +68,10 @@ export function SettingsTab({
   onPickSendGear,
   pickerSendOnClick,
   pickerAttachImage,
+  pickerHoverPreview = true,
   onTogglePickerSend,
   onTogglePickerAttach,
+  onTogglePickerHoverPreview,
   layoutMode,
   onPickLayoutMode,
   allowLan,
@@ -512,6 +514,20 @@ export function SettingsTab({
               pickerAttachImage
                 ? '点图时把这张图挂进输入框附件,AI 能直接看到原图(消息里不再重复显示同一张标记图);关掉「点图直接发送」后可连续点多张'
                 : '只把 [表情: 描述] 发给模型,AI 只能靠描述猜图'),
+            h('div', { className: 'row', style: { marginTop: 4 } },
+              switchEl(
+                pickerHoverPreview,
+                pickerHoverPreview
+                  ? (isEn ? 'Click to disable hover preview' : '点击关闭:划过表情时不再弹出大图预览')
+                  : (isEn ? 'Click to enable hover preview' : '点击开启:划过表情时弹出大图与描述预览'),
+                onTogglePickerHoverPreview,
+              ),
+              h('span', { style: { fontSize: 12 } }, isEn ? 'Hover Enlarged Preview' : '悬浮大图预览'),
+            ),
+            h('div', { className: 'mm-setting-hint' },
+              pickerHoverPreview
+                ? (isEn ? 'Show an enlarged preview card when hovering or navigating stickers in the picker' : '鼠标划过或键盘切换表情时弹出大图与描述预览;觉得遮挡相邻表情可关闭')
+                : (isEn ? 'Hover enlarged preview is disabled; stickers stay unobstructed in the picker' : '已关闭悬浮大图预览,浏览表情网格时不再弹出浮层遮挡')),
           ),
 
           h('div', { className: 'mm-setting-item' },

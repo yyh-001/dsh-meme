@@ -135,6 +135,29 @@ test('快捷发图设置:pickerSendOnClick 默认 true;关闭后 payload 与索�
   setSettings({})
 })
 
+test('pickerHoverPreview:默认 true(悬浮大图预览);setPickerHoverPreview 保存后接口全部带出', async () => {
+  setSettings({})
+  const initial = JSON.parse((await post({ op: 'getMemeRoot' })).body)
+  assert.equal(initial.pickerHoverPreview, true, '默认开启悬浮大图预览')
+
+  const off = JSON.parse((await post({ op: 'setPickerHoverPreview', enabled: false })).body)
+  assert.equal(off.ok, true)
+  assert.equal(off.pickerHoverPreview, false)
+  assert.match(off.message, /已关闭/)
+  const after = JSON.parse((await post({ op: 'getMemeRoot' })).body)
+  assert.equal(after.pickerHoverPreview, false, '保存持久化到设置文件')
+
+  const all = JSON.parse((await get('/dsh-memes-api?packId=all')).body)
+  assert.equal(all.pickerHoverPreview, false)
+  const single = JSON.parse((await get('/dsh-memes-api')).body)
+  assert.equal(single.pickerHoverPreview, false)
+
+  const on = JSON.parse((await post({ op: 'setPickerHoverPreview', enabled: true })).body)
+  assert.equal(on.pickerHoverPreview, true)
+  assert.match(on.message, /已开启/)
+  setSettings({})
+})
+
 // ---------- 前端侧(假 DOM,装饰路径) ----------
 
 const { installFakeDom, mountPlugin } = await import('./fake-dom.mjs')

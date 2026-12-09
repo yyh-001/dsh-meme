@@ -223,7 +223,7 @@ export function MemeBoardBody(props) {
   const t = React.useMemo(() => createTranslator(locale), [locale])
 
   const [data, setData] = React.useState(() => getPickerCache() || {
-    packs: [], memes: [], pickerSendOnClick: true, pickerAttachImage: false,
+    packs: [], memes: [], pickerSendOnClick: true, pickerAttachImage: false, pickerHoverPreview: true,
   })
   const [loaded, setLoaded] = React.useState(() => !!getPickerCache())
   const [attachedCount, setAttachedCount] = React.useState(0)
@@ -302,6 +302,7 @@ export function MemeBoardBody(props) {
           memes: Array.isArray(res.memes) ? res.memes : [],
           pickerSendOnClick: res.pickerSendOnClick !== false,
           pickerAttachImage: res.pickerAttachImage === true,
+          pickerHoverPreview: res.pickerHoverPreview !== false,
         }
         setPickerCache(next)
         if (typeof res.locale === 'string' && res.locale) setMemeLocale(res.locale)
@@ -474,7 +475,19 @@ export function MemeBoardBody(props) {
     }
   }, [])
 
+  const hoverPreviewEnabled = data.pickerHoverPreview !== false
+  const hoverPreviewEnabledRef = React.useRef(hoverPreviewEnabled)
+  hoverPreviewEnabledRef.current = hoverPreviewEnabled
+
+  React.useEffect(() => {
+    if (!hoverPreviewEnabled) hoverStore.set(null)
+  }, [hoverPreviewEnabled, hoverStore])
+
   const onCellEnter = React.useCallback((m, e) => {
+    if (!hoverPreviewEnabledRef.current) {
+      hoverStore.set(null)
+      return
+    }
     try {
       const cellEl = e.currentTarget
       hoverStore.set({ meme: m, cellEl, cellRect: cellEl.getBoundingClientRect() })
@@ -735,7 +748,7 @@ export function MemeBoardBody(props) {
             fallbackAriaLabel: t('picker.title'),
           })),
     ),
-    h(HoverPreview, { open, hoverStore, keepRef, placePreviewRef, locale }),
+    h(HoverPreview, { open: open && hoverPreviewEnabled, hoverStore, keepRef, placePreviewRef, locale }),
   )
 }
 
