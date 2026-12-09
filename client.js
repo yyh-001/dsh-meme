@@ -2152,10 +2152,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
     // src/client/picker/history.js
     var RECENT_STORAGE_KEY = "dsh-meme:recent";
     var PINNED_STORAGE_KEY = "dsh-meme:pinned";
+    var PICKER_TAB_STORAGE_KEY = "dsh-meme:picker-tab";
+    var PICKER_TABS = ["all", "recent", "pinned"];
     var RECENT_MAX = 24;
     var cachedStorage = null;
     var memRecent = null;
     var memPinned = null;
+    var memPickerTab = null;
     function getStorage() {
       try {
         if (typeof localStorage !== "undefined" && localStorage && typeof localStorage.getItem === "function" && typeof localStorage.setItem === "function") {
@@ -2171,8 +2174,12 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         cachedStorage = storage;
         memRecent = null;
         memPinned = null;
+        memPickerTab = null;
       }
       return storage;
+    }
+    function normalizePickerTab(tab) {
+      return tab === "recent" || tab === "pinned" ? tab : "all";
     }
     function memeHistoryKey(memeOrKey) {
       if (typeof memeOrKey === "string") return memeOrKey.trim();
@@ -2256,9 +2263,36 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       writeListToStorage(storage, PINNED_STORAGE_KEY, [...set]);
       return pinned;
     }
+    function getPickerTab() {
+      const storage = syncStorageRef();
+      if (memPickerTab === null) {
+        let stored = "";
+        if (storage) {
+          try {
+            stored = String(storage.getItem(PICKER_TAB_STORAGE_KEY) || "");
+          } catch (e) {
+          }
+        }
+        memPickerTab = normalizePickerTab(stored);
+      }
+      return memPickerTab;
+    }
+    function setPickerTab(tab) {
+      const storage = syncStorageRef();
+      const next = normalizePickerTab(tab);
+      memPickerTab = next;
+      if (storage) {
+        try {
+          storage.setItem(PICKER_TAB_STORAGE_KEY, next);
+        } catch (e) {
+        }
+      }
+      return next;
+    }
     function clearHistoryCache() {
       memRecent = null;
       memPinned = null;
+      memPickerTab = null;
       cachedStorage = null;
     }
 
@@ -2906,7 +2940,10 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       });
       const [loaded, setLoaded] = react_default.useState(() => !!getPickerCache());
       const [attachedCount, setAttachedCount] = react_default.useState(0);
-      const [mode, setMode] = react_default.useState("all");
+      const [mode, setModeState] = react_default.useState(() => getPickerTab());
+      const setMode = react_default.useCallback((next) => {
+        setModeState(setPickerTab(next));
+      }, []);
       const [q, setQ] = react_default.useState("");
       const [selPacks, setSelPacks] = react_default.useState([]);
       const [selTags, setSelTags] = react_default.useState([]);
@@ -2956,6 +2993,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         if (!open) return;
         setRecentKeys(getRecentKeys());
         setPinnedKeys(getPinnedKeys());
+        setModeState(getPickerTab());
         let alive = true;
         const revision = memeLibraryRevision;
         fetch(absAppPath("/dsh-memes-api?packId=all")).then((r) => r.json()).then((res) => {
@@ -8183,8 +8221,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       installMemeZoom,
       RECENT_STORAGE_KEY,
       PINNED_STORAGE_KEY,
+      PICKER_TAB_STORAGE_KEY,
+      PICKER_TABS,
       RECENT_MAX,
       memeHistoryKey,
+      normalizePickerTab,
+      getPickerTab,
+      setPickerTab,
       getRecentKeys,
       recordRecentMeme,
       getPinnedKeys,

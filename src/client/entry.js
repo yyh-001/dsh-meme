@@ -17,8 +17,9 @@ import { installMemeZoom } from './decorator/zoom.js'
 import { installMemeDecorator, dedupeMemeImages } from './decorator/observer.js'
 import { makeMemeStore } from './picker/store.js'
 import {
-  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, RECENT_MAX,
-  memeHistoryKey, getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
+  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, PICKER_TAB_STORAGE_KEY, PICKER_TABS, RECENT_MAX,
+  memeHistoryKey, normalizePickerTab, getPickerTab, setPickerTab,
+  getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
 } from './picker/history.js'
 import {
   packOfUrl, pickerTagCounts, pickerFilter, nextGridIndex, computeGridColumns,
@@ -104,8 +105,9 @@ export const __test = {
   recentCaptionUrls, recordRecentCaption, syncRecentCaptionUrls, dedupeMemeImages,
   setMemeLayoutMode,
   createOwnedStyle, STYLE_OWNER_ID, installMemeZoom,
-  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, RECENT_MAX,
-  memeHistoryKey, getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
+  RECENT_STORAGE_KEY, PINNED_STORAGE_KEY, PICKER_TAB_STORAGE_KEY, PICKER_TABS, RECENT_MAX,
+  memeHistoryKey, normalizePickerTab, getPickerTab, setPickerTab,
+  getRecentKeys, recordRecentMeme, getPinnedKeys, togglePinnedMeme, isPinnedMeme, clearHistoryCache,
   packOfUrl, pickerTagCounts, pickerFilter, nextGridIndex, computeGridColumns,
   fitPanelHeight, naturalPanelHeight,
   pickerHeightCap, topProbeHeight, fitResizeKey, panelVisibleTop, previewPosition,

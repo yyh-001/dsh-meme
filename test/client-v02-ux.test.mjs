@@ -24,12 +24,15 @@ import {
 import {
   RECENT_STORAGE_KEY,
   PINNED_STORAGE_KEY,
+  PICKER_TAB_STORAGE_KEY,
   RECENT_MAX,
   getRecentKeys,
   recordRecentMeme,
   getPinnedKeys,
   togglePinnedMeme,
   isPinnedMeme,
+  getPickerTab,
+  setPickerTab,
   clearHistoryCache,
 } from '../src/client/picker/history.js'
 import { nextGridIndex, computeGridColumns } from '../src/client/picker/layout.js'
@@ -299,6 +302,15 @@ test('history.js: Recent LRU 上限 24、Pinned 开关与 localStorage 异常降
     assert.equal(togglePinnedMeme(m), false)
     assert.equal(isPinnedMeme(m), false)
 
+    // 悬浮窗上次选中的 tab 记忆（合法值持久，非法值回落 all）
+    assert.equal(getPickerTab(), 'all')
+    assert.equal(setPickerTab('pinned'), 'pinned')
+    assert.equal(mockStorage.getItem(PICKER_TAB_STORAGE_KEY), 'pinned')
+    clearHistoryCache()
+    assert.equal(getPickerTab(), 'pinned', '重新读取 localStorage 应恢复上次选中的 tab')
+    assert.equal(setPickerTab('recent'), 'recent')
+    assert.equal(setPickerTab('unknown-tab'), 'all')
+
     // localStorage 抛错时安全退化为内存缓存，不崩溃
     globalThis.localStorage = {
       getItem() { throw new Error('SecurityError') },
@@ -309,6 +321,8 @@ test('history.js: Recent LRU 上限 24、Pinned 开关与 localStorage 异常降
     assert.deepEqual(getRecentKeys(), ['/dsh-memes/p1/memes/happy/mem.png'])
     assert.equal(togglePinnedMeme('/dsh-memes/p1/memes/happy/mem.png'), true)
     assert.equal(isPinnedMeme('/dsh-memes/p1/memes/happy/mem.png'), true)
+    setPickerTab('pinned')
+    assert.equal(getPickerTab(), 'pinned', 'localStorage 不可用时内存缓存仍记住上次 tab')
   } finally {
     if (prevStorage === undefined) delete globalThis.localStorage
     else globalThis.localStorage = prevStorage
@@ -500,6 +514,28 @@ test('MemeBoard: 全部/最近/收藏模式、★/Alt+Click/P 收藏不误发、
     byClass(tree, 'mp-search')[0].props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} })
     tree = h.evalTree(overlaySlot.render(props))
     assert.equal(byClass(tree, 'meme-picker')[0].props.className.includes('mp-out'), true, '搜索框为空后再按 Escape 应关闭面板')
+
+    // 再次打开切到「收藏」tab → 彻底关闭卸载 → 再次打开应记住「收藏」tab（跨关闭与刷新）
+    byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+    await h.flush(2)
+    tree = h.evalTree(overlaySlot.render(props))
+    byClass(tree, 'mp-mode')[2].props.onClick()
+    tree = h.evalTree(overlaySlot.render(props))
+    assert.equal(byClass(tree, 'mp-mode')[2].props['aria-selected'], 'true')
+    assert.equal(globalThis.localStorage.getItem(PICKER_TAB_STORAGE_KEY), 'pinned')
+
+    // 关闭并等待超过 PICKER_HIDE_MS（140ms）彻底卸载 MemeBoardBody
+    byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+    await new Promise((ok) => setTimeout(ok, 180))
+    assert.equal(h.evalTree(overlaySlot.render(props)), null, '完全关闭后 MemeBoardBody 应卸载')
+
+    // 模拟刷新清内存缓存，再次打开悬浮窗应自动恢复「收藏」tab 且只展示 3 张收藏表情
+    plugin.__test.clearHistoryCache()
+    byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
+    await h.flush(2)
+    tree = h.evalTree(overlaySlot.render(props))
+    assert.equal(byClass(tree, 'mp-mode')[2].props['aria-selected'], 'true', '重新打开悬浮窗应记住上次的「收藏」tab')
+    assert.equal(byClass(tree, 'mp-cell').length, 3, '恢复「收藏」tab 后应直接展示收藏表情')
 
     h.unmountAll()
   } finally {

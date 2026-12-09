@@ -1,7 +1,8 @@
 /**
- * 快捷发图面板本地历史记录：
+ * 快捷发图面板本地历史与状态记忆：
  * - `dsh-meme:recent`: 最近发送/选中的表情 LRU（最多 24 条）
  * - `dsh-meme:pinned`: 收藏的表情集合（Set）
+ * - `dsh-meme:picker-tab`: 上次打开悬浮窗选中的标签页（`all` / `recent` / `pinned`）
  *
  * 所有 localStorage 读写均包裹 try/catch，并在无 localStorage 或受限测试环境下
  * 无缝退化为内存缓存，保证浏览器与 node --test 行为一致。
@@ -9,11 +10,14 @@
 
 export const RECENT_STORAGE_KEY = 'dsh-meme:recent'
 export const PINNED_STORAGE_KEY = 'dsh-meme:pinned'
+export const PICKER_TAB_STORAGE_KEY = 'dsh-meme:picker-tab'
+export const PICKER_TABS = ['all', 'recent', 'pinned']
 export const RECENT_MAX = 24
 
 let cachedStorage = null
 let memRecent = null
 let memPinned = null
+let memPickerTab = null
 
 function getStorage() {
   try {
@@ -32,8 +36,13 @@ function syncStorageRef() {
     cachedStorage = storage
     memRecent = null
     memPinned = null
+    memPickerTab = null
   }
   return storage
+}
+
+export function normalizePickerTab(tab) {
+  return tab === 'recent' || tab === 'pinned' ? tab : 'all'
 }
 
 export function memeHistoryKey(memeOrKey) {
@@ -127,8 +136,35 @@ export function togglePinnedMeme(memeOrKey) {
   return pinned
 }
 
+export function getPickerTab() {
+  const storage = syncStorageRef()
+  if (memPickerTab === null) {
+    let stored = ''
+    if (storage) {
+      try {
+        stored = String(storage.getItem(PICKER_TAB_STORAGE_KEY) || '')
+      } catch (e) { /* 静默降级 */ }
+    }
+    memPickerTab = normalizePickerTab(stored)
+  }
+  return memPickerTab
+}
+
+export function setPickerTab(tab) {
+  const storage = syncStorageRef()
+  const next = normalizePickerTab(tab)
+  memPickerTab = next
+  if (storage) {
+    try {
+      storage.setItem(PICKER_TAB_STORAGE_KEY, next)
+    } catch (e) { /* QuotaExceeded / 只读存储静默降级 */ }
+  }
+  return next
+}
+
 export function clearHistoryCache() {
   memRecent = null
   memPinned = null
+  memPickerTab = null
   cachedStorage = null
 }

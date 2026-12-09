@@ -29,6 +29,8 @@ import {
   recordRecentMeme,
   getPinnedKeys,
   togglePinnedMeme,
+  getPickerTab,
+  setPickerTab,
 } from './history.js'
 import {
   PICKER_MAX_CELLS,
@@ -225,7 +227,10 @@ export function MemeBoardBody(props) {
   })
   const [loaded, setLoaded] = React.useState(() => !!getPickerCache())
   const [attachedCount, setAttachedCount] = React.useState(0)
-  const [mode, setMode] = React.useState('all')
+  const [mode, setModeState] = React.useState(() => getPickerTab())
+  const setMode = React.useCallback((next) => {
+    setModeState(setPickerTab(next))
+  }, [])
   const [q, setQ] = React.useState('')
   const [selPacks, setSelPacks] = React.useState([])
   const [selTags, setSelTags] = React.useState([])
@@ -280,11 +285,12 @@ export function MemeBoardBody(props) {
     hoverStore.set(null)
   }, [])
 
-  // 打开时同步本地历史并拉全量（packId=all）
+  // 打开时同步本地历史/上次选中的标签页并拉全量（packId=all）
   React.useEffect(() => {
     if (!open) return
     setRecentKeys(getRecentKeys())
     setPinnedKeys(getPinnedKeys())
+    setModeState(getPickerTab())
     let alive = true
     const revision = memeLibraryRevision
     fetch(absAppPath('/dsh-memes-api?packId=all'))
