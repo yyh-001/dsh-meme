@@ -246,3 +246,29 @@ test('issue #77: 打包产物 client.js 暴露同一布局控制器并保留行�
   }
   assert.equal(typeof plugin.__test.createPickerLayoutController, 'function')
 })
+
+test('切换 tab（多图 -> 少图/空态）时悬浮窗高度保持稳定不跳动', () => {
+  const panel = createMockPanel({ bottom: 860, naturalHeight: 600, initialHeight: 180, pointerEvents: '' })
+  const ctrl = createPickerLayoutController({
+    getPanel: () => panel,
+    getViewportHeight: () => 900,
+    isOpen: () => true,
+    isEntering: () => true,
+    setEntering: () => {},
+    elementFromPoint: (_x, y) => (y >= 76 ? panel : null),
+  })
+
+  // 全部 tab（大量表情，自然高度 600）
+  const full = ctrl.fitPanel()
+  assert.equal(full.finalH, 414)
+  assert.equal(panel.style.height, '414px')
+  assert.equal(panel.style.maxHeight, '414px')
+
+  // 切到「最近/收藏」tab（仅有 1 张表情或空态，自然高度骤降到 180）
+  panel.grid.scrollHeight = 180
+  panel.grid.clientHeight = 180
+  const sparse = ctrl.fitPanel()
+  assert.equal(sparse.finalH, 414, '切换少图 tab 时悬浮窗高度应保持不变')
+  assert.equal(panel.style.height, '414px')
+  assert.equal(panel.style.maxHeight, '414px')
+})

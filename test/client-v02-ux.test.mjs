@@ -387,6 +387,7 @@ test('MemeBoard: 全部/最近/收藏模式、★/Alt+Click/P 收藏不误发、
         memes: sampleMemes,
         pickerSendOnClick: false,
         pickerAttachImage: false,
+        pickerHoverPreview: true,
       }),
     })
 
@@ -537,11 +538,11 @@ test('MemeBoard: 全部/最近/收藏模式、★/Alt+Click/P 收藏不误发、
     assert.equal(byClass(tree, 'mp-mode')[2].props['aria-selected'], 'true', '重新打开悬浮窗应记住上次的「收藏」tab')
     assert.equal(byClass(tree, 'mp-cell').length, 3, '恢复「收藏」tab 后应直接展示收藏表情')
 
-    // 关闭悬浮大图预览（pickerHoverPreview: false）后，划过格子不再弹出 .mp-hover
+    // 缺省 pickerHoverPreview（默认关闭）时，划过格子不弹出 .mp-hover
     globalThis.fetch = async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ ok: true, packs: [{ id: 'p1', name: '测试库', count: sampleMemes.length }], memes: sampleMemes, pickerSendOnClick: false, pickerHoverPreview: false }),
+      json: async () => ({ ok: true, packs: [{ id: 'p1', name: '测试库', count: sampleMemes.length }], memes: sampleMemes, pickerSendOnClick: false }),
     })
     byClass(h.evalTree(triggerSlot.render(props)), 'meme-trigger')[0].props.onClick({ preventDefault() {}, stopPropagation() {} })
     h.evalTree(overlaySlot.render(props))

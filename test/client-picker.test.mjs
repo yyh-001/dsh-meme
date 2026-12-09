@@ -112,7 +112,7 @@ globalThis.fetch = async (url) => {
   fetched.push(String(url))
   const reply = (data) => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) })
   if (String(url).includes('/dsh-memes-api')) {
-    const data = { ok: true, packId: 'p1', packs, memes: rows, tags: [], pickerSendOnClick: mockPickerSendOnClick }
+    const data = { ok: true, packId: 'p1', packs, memes: rows, tags: [], pickerSendOnClick: mockPickerSendOnClick, pickerHoverPreview: true }
     if (!mockOmitPickerAttach) data.pickerAttachImage = mockPickerAttachImage !== false
     return reply(data)
   }

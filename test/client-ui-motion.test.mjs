@@ -313,6 +313,7 @@ test('快捷面板：加载中渲染 .mp-skeleton-grid 骨架屏与无障碍状�
             ],
             pickerSendOnClick: false,
             pickerAttachImage: false,
+            pickerHoverPreview: true,
           }),
         })
       })

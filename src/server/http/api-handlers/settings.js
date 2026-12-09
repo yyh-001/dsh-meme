@@ -168,7 +168,7 @@ export function createSettingsHandlers(deps) {
     },
 
     setPickerHoverPreview(body) {
-      const enabled = body.enabled !== false
+      const enabled = body.enabled === true
       settingsStore.write({ pickerHoverPreview: enabled })
       return {
         ok: true,

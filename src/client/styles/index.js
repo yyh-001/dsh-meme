@@ -295,7 +295,7 @@ export const PICKER_CSS = [
   '.meme-trigger.active{color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,transparent),0 0 0 3px var(--mm-brand-softer)}',
   '.meme-trigger.active svg{transform:scale(1.06) rotate(4deg)}',
 
-  '.meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary);' + SHARED_TOKENS + '}',
+  '.meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;height:min(46vh,calc(100vh - 32px));max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary);' + SHARED_TOKENS + '}',
   '.meme-picker .mp-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--mm-glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 92%,transparent);border-radius:16px;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);overflow:hidden;transform-origin:50% 100%;will-change:opacity,transform;backface-visibility:hidden}',
   '.meme-picker.mp-pre .mp-body{opacity:0}',
   '.meme-picker.mp-pre{pointer-events:none}',
@@ -338,7 +338,7 @@ export const PICKER_CSS = [
   '.meme-picker .mp-tag.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 2px 6px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}',
   '.meme-picker .mp-tag .n{opacity:.72;margin-left:3px;font-size:10px;font-variant-numeric:tabular-nums}',
 
-  '.meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}',
+  '.meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:4px 2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}',
   '.meme-picker .mp-grid::-webkit-scrollbar,.meme-picker .mp-filters::-webkit-scrollbar{width:6px;height:6px}',
   '.meme-picker .mp-grid::-webkit-scrollbar-track,.meme-picker .mp-filters::-webkit-scrollbar-track{background:transparent}',
   '.meme-picker .mp-grid::-webkit-scrollbar-thumb,.meme-picker .mp-filters::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}',
@@ -353,10 +353,10 @@ export const PICKER_CSS = [
   '.meme-picker .mp-pin:hover{transform:scale(1.1);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
   '.meme-picker .mp-pin.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 4px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}',
   '@media (hover:none){.meme-picker .mp-pin{opacity:.78}}',
-  '.meme-picker .mp-empty{color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}',
+  '.meme-picker .mp-empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}',
 
   // Loading shimmer state
-  '.meme-picker .mp-loading{display:flex;flex-direction:column;gap:8px;padding:2px 0}',
+  '.meme-picker .mp-loading{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:2px 0}',
   '.meme-picker .mp-skeleton-grid{display:flex;flex-wrap:wrap;gap:8px;padding:2px}',
   '.meme-picker .mp-skeleton{width:76px;height:76px;flex:0 0 76px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 65%,transparent);background:linear-gradient(110deg,var(--mm-subtle-bg) 30%,color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--mm-subtle-bg)) 50%,var(--mm-subtle-bg) 70%);background-size:220% 100%;animation:mp-shimmer 1.3s ease-in-out infinite}',
   '@keyframes mp-shimmer{0%{background-position:120% 0}100%{background-position:-100% 0}}',

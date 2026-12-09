@@ -311,11 +311,14 @@ export function createPickerLayoutController({
     const keep = grid ? grid.scrollTop : 0
     let limit = 16
     const prevMax = panel.style.maxHeight
+    const prevHeight = panel.style.height
     const prevPE = panel.style.pointerEvents
     try {
       // issue #77: 首次打开在 mp-pre(pointer-events:none) 阶段测量时必须临时打开命中测试
       panel.style.pointerEvents = 'auto'
-      panel.style.maxHeight = topProbeHeight(bottom, getViewportHeight()) + 'px'
+      const probeH = topProbeHeight(bottom, getViewportHeight()) + 'px'
+      panel.style.maxHeight = probeH
+      panel.style.height = probeH
       const box = panel.getBoundingClientRect()
       const x = Math.round(box.left + Math.min(box.width / 2, 80))
       const probe = (y) => {
@@ -329,6 +332,7 @@ export function createPickerLayoutController({
     } finally {
       panel.style.pointerEvents = prevPE
       panel.style.maxHeight = prevMax
+      panel.style.height = prevHeight
     }
     if (grid && grid.scrollTop !== keep) grid.scrollTop = keep
     topLimit = { limit, nat }
@@ -344,9 +348,12 @@ export function createPickerLayoutController({
       const limit = topLimit && topLimit.nat === nat ? topLimit.limit : measureTopLimit(panel, bottom, nat)
       const avail = Math.floor(bottom - limit)
       const cap = pickerHeightCap(getViewportHeight(), avail)
-      const finalH = fitPanelHeight(nat, avail, 180, cap)
+      // 固定悬浮窗高度至当前视口/可用上限，切换「全部 / 最近 / 收藏」或筛选结果变少时高度不跳动
+      const target = cap > 0 ? cap : nat
+      const finalH = fitPanelHeight(target, avail, 180, cap)
       const want = finalH + 'px'
       if (panel.style.maxHeight !== want) panel.style.maxHeight = want
+      if (panel.style.height !== want) panel.style.height = want
       if (typeof panel.setAttribute === 'function') {
         panel.setAttribute('data-meme-picker-fit', 'nat=' + nat + ' avail=' + avail + ' h=' + finalH + ' top=' + limit)
       }

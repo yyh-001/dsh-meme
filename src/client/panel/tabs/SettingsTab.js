@@ -68,7 +68,7 @@ export function SettingsTab({
   onPickSendGear,
   pickerSendOnClick,
   pickerAttachImage,
-  pickerHoverPreview = true,
+  pickerHoverPreview = false,
   onTogglePickerSend,
   onTogglePickerAttach,
   onTogglePickerHoverPreview,

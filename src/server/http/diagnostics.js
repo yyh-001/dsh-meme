@@ -266,7 +266,7 @@ export function buildDiagnosticsReport({
       promptEnabled: rawSettings.promptEnabled !== false,
       pickerSendOnClick: rawSettings.pickerSendOnClick === true,
       pickerAttachImage: rawSettings.pickerAttachImage === true,
-      pickerHoverPreview: rawSettings.pickerHoverPreview !== false,
+      pickerHoverPreview: rawSettings.pickerHoverPreview === true,
       recognizeModel: scrub(recognizeModel),
     },
   }

@@ -1238,7 +1238,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-trigger:focus-visible{box-shadow:var(--mm-ring)}",
       ".meme-trigger.active{color:var(--dsw-alias-brand-primary);background:var(--mm-brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,transparent),0 0 0 3px var(--mm-brand-softer)}",
       ".meme-trigger.active svg{transform:scale(1.06) rotate(4deg)}",
-      ".meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary);" + SHARED_TOKENS + "}",
+      ".meme-picker{position:absolute;bottom:calc(100% + 8px);left:0;box-sizing:border-box;width:min(480px,92vw);z-index:2147481000;display:flex;flex-direction:column;height:min(46vh,calc(100vh - 32px));max-height:min(46vh,calc(100vh - 32px));font-size:12px;color:var(--dsw-alias-label-primary);" + SHARED_TOKENS + "}",
       ".meme-picker .mp-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--mm-glass);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 92%,transparent);border-radius:16px;box-shadow:var(--mm-shadow-lg),var(--mm-inner-hl);overflow:hidden;transform-origin:50% 100%;will-change:opacity,transform;backface-visibility:hidden}",
       ".meme-picker.mp-pre .mp-body{opacity:0}",
       ".meme-picker.mp-pre{pointer-events:none}",
@@ -1277,7 +1277,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-picker .mp-tag:focus-visible{box-shadow:var(--mm-ring);border-color:var(--dsw-alias-brand-primary)}",
       ".meme-picker .mp-tag.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 2px 6px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}",
       ".meme-picker .mp-tag .n{opacity:.72;margin-left:3px;font-size:10px;font-variant-numeric:tabular-nums}",
-      ".meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
+      ".meme-picker .mp-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:4px 2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent) transparent}",
       ".meme-picker .mp-grid::-webkit-scrollbar,.meme-picker .mp-filters::-webkit-scrollbar{width:6px;height:6px}",
       ".meme-picker .mp-grid::-webkit-scrollbar-track,.meme-picker .mp-filters::-webkit-scrollbar-track{background:transparent}",
       ".meme-picker .mp-grid::-webkit-scrollbar-thumb,.meme-picker .mp-filters::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,transparent);border-radius:999px}",
@@ -1291,9 +1291,9 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ".meme-picker .mp-pin:hover{transform:scale(1.1);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}",
       ".meme-picker .mp-pin.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 4px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}",
       "@media (hover:none){.meme-picker .mp-pin{opacity:.78}}",
-      ".meme-picker .mp-empty{color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}",
+      ".meme-picker .mp-empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);text-align:center;padding:28px 0}",
       // Loading shimmer state
-      ".meme-picker .mp-loading{display:flex;flex-direction:column;gap:8px;padding:2px 0}",
+      ".meme-picker .mp-loading{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:2px 0}",
       ".meme-picker .mp-skeleton-grid{display:flex;flex-wrap:wrap;gap:8px;padding:2px}",
       ".meme-picker .mp-skeleton{width:76px;height:76px;flex:0 0 76px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1) 65%,transparent);background:linear-gradient(110deg,var(--mm-subtle-bg) 30%,color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--mm-subtle-bg)) 50%,var(--mm-subtle-bg) 70%);background-size:220% 100%;animation:mp-shimmer 1.3s ease-in-out infinite}",
       "@keyframes mp-shimmer{0%{background-position:120% 0}100%{background-position:-100% 0}}",
@@ -2558,10 +2558,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         const keep = grid ? grid.scrollTop : 0;
         let limit = 16;
         const prevMax = panel.style.maxHeight;
+        const prevHeight = panel.style.height;
         const prevPE = panel.style.pointerEvents;
         try {
           panel.style.pointerEvents = "auto";
-          panel.style.maxHeight = topProbeHeight(bottom, getViewportHeight()) + "px";
+          const probeH = topProbeHeight(bottom, getViewportHeight()) + "px";
+          panel.style.maxHeight = probeH;
+          panel.style.height = probeH;
           const box = panel.getBoundingClientRect();
           const x = Math.round(box.left + Math.min(box.width / 2, 80));
           const probe = (y) => {
@@ -2575,6 +2578,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         } finally {
           panel.style.pointerEvents = prevPE;
           panel.style.maxHeight = prevMax;
+          panel.style.height = prevHeight;
         }
         if (grid && grid.scrollTop !== keep) grid.scrollTop = keep;
         topLimit = { limit, nat };
@@ -2589,9 +2593,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           const limit = topLimit && topLimit.nat === nat ? topLimit.limit : measureTopLimit(panel, bottom, nat);
           const avail = Math.floor(bottom - limit);
           const cap = pickerHeightCap(getViewportHeight(), avail);
-          const finalH = fitPanelHeight(nat, avail, 180, cap);
+          const target = cap > 0 ? cap : nat;
+          const finalH = fitPanelHeight(target, avail, 180, cap);
           const want = finalH + "px";
           if (panel.style.maxHeight !== want) panel.style.maxHeight = want;
+          if (panel.style.height !== want) panel.style.height = want;
           if (typeof panel.setAttribute === "function") {
             panel.setAttribute("data-meme-picker-fit", "nat=" + nat + " avail=" + avail + " h=" + finalH + " top=" + limit);
           }
@@ -2937,7 +2943,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         memes: [],
         pickerSendOnClick: true,
         pickerAttachImage: false,
-        pickerHoverPreview: true
+        pickerHoverPreview: false
       });
       const [loaded, setLoaded] = react_default.useState(() => !!getPickerCache());
       const [attachedCount, setAttachedCount] = react_default.useState(0);
@@ -3004,7 +3010,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             memes: Array.isArray(res.memes) ? res.memes : [],
             pickerSendOnClick: res.pickerSendOnClick !== false,
             pickerAttachImage: res.pickerAttachImage === true,
-            pickerHoverPreview: res.pickerHoverPreview !== false
+            pickerHoverPreview: res.pickerHoverPreview === true
           };
           setPickerCache(next);
           if (typeof res.locale === "string" && res.locale) setMemeLocale(res.locale);
@@ -3184,7 +3190,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           pickingRef.current = false;
         }
       }, []);
-      const hoverPreviewEnabled = data.pickerHoverPreview !== false;
+      const hoverPreviewEnabled = data.pickerHoverPreview === true;
       const hoverPreviewEnabledRef = react_default.useRef(hoverPreviewEnabled);
       hoverPreviewEnabledRef.current = hoverPreviewEnabled;
       react_default.useEffect(() => {
@@ -4309,7 +4315,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const [sendGear, setSendGear] = react_default.useState("auto");
       const [pickerSendOnClick, setPickerSendOnClick] = react_default.useState(true);
       const [pickerAttachImage, setPickerAttachImage] = react_default.useState(false);
-      const [pickerHoverPreview, setPickerHoverPreview] = react_default.useState(true);
+      const [pickerHoverPreview, setPickerHoverPreview] = react_default.useState(false);
       const [layoutMode, setLayoutMode] = react_default.useState("inline");
       const [allowLan, setAllowLan] = react_default.useState(false);
       const [recognizeProvider, setRecognizeProvider] = react_default.useState("");
@@ -4357,7 +4363,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         setSendGear(res.sendGear === "off" || res.sendGear === "active" || res.sendGear === "always" ? res.sendGear : "auto");
         setPickerSendOnClick(res.pickerSendOnClick !== false);
         setPickerAttachImage(res.pickerAttachImage === true);
-        setPickerHoverPreview(res.pickerHoverPreview !== false);
+        setPickerHoverPreview(res.pickerHoverPreview === true);
         setLayoutMode(res.layoutMode === "stacked" || res.layoutMode === "inplace" ? res.layoutMode : "inline");
         setMemeLayoutMode(res.layoutMode);
         setAllowLan(res.allowLanAccess === true);
@@ -6816,7 +6822,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       onPickSendGear,
       pickerSendOnClick,
       pickerAttachImage,
-      pickerHoverPreview = true,
+      pickerHoverPreview = false,
       onTogglePickerSend,
       onTogglePickerAttach,
       onTogglePickerHoverPreview,
