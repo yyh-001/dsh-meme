@@ -12,7 +12,7 @@ import {
   mirrorProviderPrefix,
   remoteMirrors,
 } from '../../shared/mirrors.js'
-import { dshHome } from '../storage/paths.js'
+import { dshDataDir } from '../storage/paths.js'
 import { safeFetch } from './ssrf.js'
 
 const REMOTE_DIR_ATTEMPT_TIMEOUT = 6000
@@ -78,7 +78,7 @@ export function createCatalogService({
   allowedHosts,
   catalogCachePath,
 } = {}) {
-  const cacheFileOf = () => catalogCachePath || join(dshHome(), '.dsh', 'dsh-meme-catalog-cache.json')
+  const cacheFileOf = () => catalogCachePath || join(dshDataDir(), 'dsh-meme-catalog-cache.json')
   const ssrfAllowPrivate = () => (allowPrivateHosts !== undefined
     ? allowPrivateHosts
     : (config && config.allowPrivateRemote === true ? true : undefined))

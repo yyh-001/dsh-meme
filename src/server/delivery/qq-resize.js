@@ -11,7 +11,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:
 import { extname, join, resolve } from 'node:path'
 import { QQ_SEND_DEFAULT_EDGE, QQ_SEND_EDGES } from '../../shared/constants.js'
 import { normalizeQqSendEdge } from '../config/settings-store.js'
-import { defaultPacksDir, dshHome } from '../storage/paths.js'
+import { defaultPacksDir, dshDataDir, dshHome } from '../storage/paths.js'
 
 export { QQ_SEND_DEFAULT_EDGE, QQ_SEND_EDGES, normalizeQqSendEdge }
 
@@ -55,16 +55,18 @@ export function loadSharp(options = {}) {
       found = mod.default || mod
     } catch { /* 插件没装 sharp，继续找 profile */ }
     if (!found) {
-      try {
-        const profilesDir = join(dshHome(), 'profiles')
-        for (const name of await readdir(profilesDir)) {
-          try {
-            const req = createRequire(join(profilesDir, name, 'package.json'))
-            found = req('sharp')
-            if (found) break
-          } catch { /* 该 profile 没装 sharp */ }
-        }
-      } catch { /* 没有 profiles 目录 */ }
+      for (const profilesDir of new Set([join(dshDataDir(), 'profiles'), join(dshHome(), 'profiles')])) {
+        if (found) break
+        try {
+          for (const name of await readdir(profilesDir)) {
+            try {
+              const req = createRequire(join(profilesDir, name, 'package.json'))
+              found = req('sharp')
+              if (found) break
+            } catch { /* 该 profile 没装 sharp */ }
+          }
+        } catch { /* 没有 profiles 目录 */ }
+      }
     }
     if (!found) {
       try {

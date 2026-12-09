@@ -225,22 +225,58 @@ export const denyNonLoopback = (req, res, allowLan = false) => defaultGuard.deny
 export const denyAdminNonLoopback = (req, res, op = undefined, options = {}) =>
   defaultGuard.denyAdminNonLoopback(req, res, op, options)
 
-/** 组合实例级 HostGuard 与模块默认守卫：不污染全局（B4），同时兼容外部 `addTrustedHosts()`。 */
-export function createScopedHostGuard(config) {
+/**
+ * 若宿主提供了 `connection.requestRejection(req)`（DSH 0.2.1+，支持 `--trusted-host` 等策略），
+ * 优先委托给宿主鉴权：返回 `401`/`403` 时以 JSON 拒绝，返回 `undefined` 时放行；
+ * 当宿主无 `connection` 服务时返回 `{ handled: false }`，交由调用方回退原有 hostGuard 校验。
+ */
+export function checkConnectionRejection(connection, req, res) {
+  if (!connection || typeof connection.requestRejection !== 'function') {
+    return { handled: false, denied: false }
+  }
+  const status = connection.requestRejection(req)
+  if (!status) return { handled: true, denied: false }
+  const code = Number(status) || 403
+  const error = code === 401
+    ? '未授权: 请通过宿主鉴权后再访问此接口。'
+    : '拒绝: 宿主连接策略拒绝了此 Host 或 Origin 的请求。'
+  const body = JSON.stringify({ ok: false, error })
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(body)
+  return { handled: true, denied: true }
+}
+
+/** 组合实例级 HostGuard 与模块默认守卫：不污染全局（B4），同时兼容外部 `addTrustedHosts()` 与宿主 `connection.requestRejection`。 */
+export function createScopedHostGuard(config, options = {}) {
   const own = createHostGuard()
   own.addTrustedHosts(process.env.DSH_MEME_TRUSTED_HOSTS)
   own.addTrustedHosts(config && config.allowedHosts)
+  const resolveConnection = () => {
+    if (options && typeof options.getConnection === 'function') {
+      try { return options.getConnection() } catch { return null }
+    }
+    return (options && options.connection) || null
+  }
   const trusted = (req) => own.hostIsTrusted(req) || defaultGuard.hostIsTrusted(req)
   return {
     ...own,
     hostIsTrusted: trusted,
     denyNonLoopback(req, res, allowLan = false) {
+      const conn = checkConnectionRejection(resolveConnection(), req, res)
+      if (conn.handled) return conn.denied
       if (own.hostIsLoopback(req) || trusted(req) || (allowLan && own.hostIsLocalLan(req))) return false
       return own.denyNonLoopback(req, res, false)
     },
     denyAdminNonLoopback(req, res, op, opts) {
+      const conn = checkConnectionRejection(resolveConnection(), req, res)
+      if (conn.handled) return conn.denied
       if (trusted(req)) return false
       return own.denyAdminNonLoopback(req, res, op, opts)
+    },
+    denyCrossOrigin(req, res) {
+      const conn = checkConnectionRejection(resolveConnection(), req, res)
+      if (conn.handled) return conn.denied
+      return denyCrossOrigin(req, res)
     },
   }
 }

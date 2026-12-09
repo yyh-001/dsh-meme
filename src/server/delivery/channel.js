@@ -8,7 +8,7 @@
  */
 import { readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { dshHome } from '../storage/paths.js'
+import { dshDataDir } from '../storage/paths.js'
 
 /**
  * 已知 IM 渠道的 id(rpcId 前缀)。与 @xmanrui/dsh-im 的 channel 列表保持一致:
@@ -155,7 +155,7 @@ export function createChannelDetector(ctx, config = {}) {
         return join(p, 'dsh-qq')
       }
     } catch { /* 宿主没这个服务就走下面的默认 */ }
-    return join(process.env.DSH_HOME || join(dshHome(), '.dsh'), 'dsh-qq')
+    return join(dshDataDir(), 'dsh-qq')
   }
 
   const onebotStateFile = String(config?.onebotStateFile || '').trim() ||

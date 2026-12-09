@@ -40,7 +40,7 @@ import { createEmbeddingManager } from './src/server/search/embedding.js'
 import { createMemeService, createMultiPackSampler, createRecentCaptionUrls } from './src/server/search/multi-pack.js'
 import { ExposureTracker } from './src/server/search/search.js'
 import { PackRegistry, resolveActiveRoot } from './src/server/storage/pack-registry.js'
-import { dshHome, enabledPackIds } from './src/server/storage/paths.js'
+import { dshDataDir, enabledPackIds } from './src/server/storage/paths.js'
 import { MemesStore, liveStore, openIndexWriter } from './src/server/storage/sqlite-store.js'
 import { createUserPackManager } from './src/server/storage/user-pack.js'
 import { unzipStore, zipStore } from './src/server/storage/zip.js'
@@ -76,10 +76,12 @@ const PLUGIN_VERSION = (() => {
 })()
 
 export function apply(ctx, config = {}) {
-  // 在 apply() 时固定当前实例对应的主目录（多实例并发/测试互不串扰）
-  const homeDir = dshHome()
-  const hostGuard = createScopedHostGuard(config)
-  const settingsStore = new SettingsStore(join(homeDir, '.dsh', 'dsh-expression.json'))
+  // 在 apply() 时固定当前实例对应的数据目录（多实例并发/测试互不串扰）
+  const dataDir = dshDataDir()
+  const hostGuard = createScopedHostGuard(config, {
+    getConnection: () => (ctx && typeof ctx.get === 'function' ? ctx.get('connection') : undefined) ?? (ctx && ctx.connection),
+  })
+  const settingsStore = new SettingsStore(join(dataDir, 'dsh-expression.json'))
   const registry = new PackRegistry()
   const channels = createChannelDetector(ctx, config)
   const exposureTracker = new ExposureTracker()
@@ -95,7 +97,7 @@ export function apply(ctx, config = {}) {
     return
   }
 
-  const defaultPacks = join(homeDir, '.dsh', 'meme-packs')
+  const defaultPacks = join(dataDir, 'meme-packs')
   const packsDirNow = () => settingsStore.read().packsDir || defaultPacks
   const listAllPacks = (includeSize = true) => registry.listPacks(packsDirNow(), {
     extraRoot: activeStore.root,
@@ -199,7 +201,7 @@ export function apply(ctx, config = {}) {
       ctx.effect(() => () => closeAdminDb(), 'dsh-expression: adminDb')
     }
     const catalogService = createCatalogService({
-      settingsStore, config, catalogCachePath: join(homeDir, '.dsh', 'dsh-meme-catalog-cache.json'),
+      settingsStore, config, catalogCachePath: join(dataDir, 'dsh-meme-catalog-cache.json'),
     })
     const downloader = createRemoteDownloader({ assetMirrors: catalogService.assetMirrors, config })
     const jobManager = createRemoteJobManager({
