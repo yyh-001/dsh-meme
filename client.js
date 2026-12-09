@@ -1241,12 +1241,29 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
     var MEME_INDEX_TIMEOUT = 15e3;
     var MEME_INDEX_RETRY_BASE = 2e3;
     var MEME_INDEX_RETRY_MAX = 3e4;
+    var MISS_REFRESH_COOLDOWN = 4e3;
+    var MISSED_NODES_CAP = 100;
     var SCAN_MIN_GAP = 300;
     var SCAN_MAX_WAIT = 1200;
     var MEME_NODE_TEXT = 3;
     var MEME_NODE_ELEMENT = 1;
     var MEME_PENDING_LIMIT = 2e3;
-    var SMILE_SVG_PATH = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z";
+    var VISIBLE_NON_TEXT_TAGS = /* @__PURE__ */ new Set([
+      "IMG",
+      "SVG",
+      "VIDEO",
+      "AUDIO",
+      "CANVAS",
+      "IFRAME",
+      "TABLE",
+      "HR",
+      "PRE",
+      "CODE",
+      "BUTTON",
+      "INPUT",
+      "TEXTAREA"
+    ]);
+    var SMILE_SVG_PATH = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c2.04 2.78 3.5 5.11 3.5z";
     var ghostFor = (raw) => {
       const ghost = document.createElement("span");
       ghost.setAttribute("data-meme-hidden", "1");
@@ -1254,18 +1271,67 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       ghost.textContent = raw;
       return ghost;
     };
-    var textWithoutGhosts = (el) => {
-      let out = "";
+    var tailSpanFor = (text) => {
+      const span = document.createElement("span");
+      span.setAttribute("data-meme-tail", "1");
+      span.textContent = text;
+      return span;
+    };
+    var nextSiblingOf = (node) => {
+      if (!node) return null;
+      if ("nextSibling" in node) return node.nextSibling;
+      const parent = node.parentElement;
+      const kids = parent && parent.childNodes;
+      if (!kids) return null;
+      const idx = Array.prototype.indexOf.call(kids, node);
+      return idx >= 0 && idx + 1 < kids.length ? kids[idx + 1] : null;
+    };
+    var isElementHidden = (el) => {
+      if (!el || el.nodeType !== MEME_NODE_ELEMENT) return false;
+      if (el.dataset && (el.dataset.memeHidden || el.dataset.memeEmpty)) return true;
+      if (el.style && el.style.display === "none") return true;
+      return false;
+    };
+    var hasVisibleContent = (el, pureNodeByParent, excludeNode = null) => {
+      if (!el || !el.childNodes) return false;
+      const pureEntry = el.dataset && el.dataset.memePure === "1" && pureNodeByParent ? pureNodeByParent.get(el) : null;
       for (const child of el.childNodes) {
-        if (child.nodeType === 3) {
-          out += child.nodeValue || "";
+        if (child === excludeNode) continue;
+        if (child.nodeType === MEME_NODE_TEXT) {
+          if (pureEntry && child === pureEntry.node && (child.nodeValue || "") === pureEntry.rawText) {
+            continue;
+          }
+          if ((child.nodeValue || "").trim()) return true;
           continue;
         }
-        if (child.nodeType !== 1) continue;
-        if (child.dataset && child.dataset.memeHidden) continue;
-        out += textWithoutGhosts(child);
+        if (child.nodeType !== MEME_NODE_ELEMENT) continue;
+        if (isElementHidden(child)) continue;
+        if (child.dataset && child.dataset.memeImg) continue;
+        if (VISIBLE_NON_TEXT_TAGS.has(child.tagName)) return true;
+        if (hasVisibleContent(child, pureNodeByParent, excludeNode)) return true;
       }
+      return false;
+    };
+    var stripMatches = (text, matches) => {
+      let out = "";
+      let last = 0;
+      for (const hit of matches) {
+        if (hit.index > last) out += text.slice(last, hit.index);
+        last = hit.index + hit[0].length;
+      }
+      if (last < text.length) out += text.slice(last);
       return out;
+    };
+    var createMemeImgElement = (src, hit) => {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = hit[0].slice(0, 60);
+      img.title = hit[0].slice(0, 60);
+      img.dataset.memeImg = foldCaption(hit[1]);
+      img.style.cssText = "max-width:180px;max-height:180px;border-radius:12px;display:block;margin:8px 0";
+      img.loading = "lazy";
+      img.decoding = "async";
+      return img;
     };
     function dedupeMemeImages(affectedRows) {
       if (affectedRows) {
@@ -1333,13 +1399,67 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       let memeIndexWarned = false;
       let memeIndexGeneration = 0;
       let memeIndexController = null;
+      let lastMissRefreshAt = 0;
       let disposed = false;
+      const pureNodeByParent = /* @__PURE__ */ new WeakMap();
+      const decoratedNodeMeta = /* @__PURE__ */ new WeakMap();
+      const missedNodes = /* @__PURE__ */ new Set();
       const findMemeUrl = (desc) => matchDesc(desc, memeIndex, memeSearch, recentCaptionUrls);
+      const unhideStale = (start) => {
+        for (let el = start; el; el = el.parentElement) {
+          if (el.dataset && el.dataset.memeEmpty && hasVisibleContent(el, pureNodeByParent)) {
+            delete el.dataset.memeEmpty;
+            el.style.display = "";
+          }
+          if (el.matches && el.matches("[data-time-hover-root],[data-chat-flow-key]")) return;
+        }
+      };
+      const resetDecoratedNode = (node, restoreOriginal = false) => {
+        if (!node) return;
+        const parent = node.parentElement;
+        const meta = decoratedNodeMeta.get(node);
+        if (meta) {
+          const targetParent = meta.parent || parent;
+          for (const gen of meta.generated) {
+            if (gen && gen.parentElement === targetParent) {
+              targetParent.removeChild(gen);
+            }
+          }
+          if (restoreOriginal && (node.nodeValue || "") === meta.expectedValue) {
+            node.nodeValue = meta.originalText;
+          }
+          decoratedNodeMeta.delete(node);
+          if (targetParent && targetParent.dataset) {
+            delete targetParent.dataset.memeDecorated;
+            unhideStale(targetParent);
+          }
+        }
+        if (parent && parent.dataset && parent.dataset.memePure === "1") {
+          const pure = pureNodeByParent.get(parent);
+          if (!pure || pure.node === node) {
+            pureNodeByParent.delete(parent);
+            delete parent.dataset.memePure;
+            delete parent.dataset.memeDecorated;
+            if (parent.dataset.memeEmpty) {
+              delete parent.dataset.memeEmpty;
+              parent.style.display = "";
+            }
+            unhideStale(parent.parentElement);
+          }
+        }
+        missedNodes.delete(node);
+      };
       const setMemeIndex = (rows) => {
         memeIndex = buildMemeIndex(rows, (row) => absMemeUrl(row.url, row.path));
         memeSearch = buildMemeSearch(rows, (row) => absMemeUrl(row.url, row.path));
         memeIndexAttempts = 0;
         memeIndexRetryAfter = 0;
+        if (missedNodes.size > 0) {
+          for (const node of [...missedNodes]) {
+            if (node && node.isConnected) resetDecoratedNode(node, true);
+            else missedNodes.delete(node);
+          }
+        }
         decorateMemeText();
       };
       const loadMemeIndex = () => {
@@ -1397,6 +1517,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         disposed = true;
         memeIndexGeneration++;
         memeIndexListeners.delete(refreshMemeIndex);
+        missedNodes.clear();
         if (memeIndexController) memeIndexController.abort();
       }, "dsh-expression-entry: meme index");
       const memeTextAcceptable = (node) => {
@@ -1404,10 +1525,11 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         if (!parent) return false;
         const flowEl = parent.closest("[data-chat-flow],[data-chat-flow-key]");
         if (!flowEl) return false;
+        if (parent.closest('[data-streaming="true"]')) return false;
         if (parent.closest('input,textarea,[contenteditable="true"],[data-variant="think"],[data-variant="others"],pre,code')) {
           return false;
         }
-        if (parent.closest("[data-meme-hidden]")) return false;
+        if (parent.closest("[data-meme-hidden],[data-meme-tail]")) return false;
         if (parent.dataset && parent.dataset.memeDecorated) return false;
         if (parent.closest('[data-chat-flow-kind="turn-process"]')) return false;
         if (flowEl.getAttribute("data-chat-group-key") !== null) return false;
@@ -1417,32 +1539,63 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         const root = scope && scope.nodeType === 1 ? scope : null;
         const list = [];
         if (root) {
-          if (root.dataset && (root.dataset.memeDecorated || root.dataset.memeEmpty)) list.push(root);
+          if (root.dataset && (root.dataset.memeDecorated || root.dataset.memeEmpty || root.dataset.memePure)) list.push(root);
           if (typeof root.querySelectorAll === "function") {
-            for (const el of root.querySelectorAll("[data-meme-decorated],[data-meme-empty]")) list.push(el);
+            for (const el of root.querySelectorAll("[data-meme-decorated],[data-meme-empty],[data-meme-pure]")) list.push(el);
           }
         } else if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
-          for (const el of document.querySelectorAll("[data-meme-decorated],[data-meme-empty]")) list.push(el);
+          for (const el of document.querySelectorAll("[data-meme-decorated],[data-meme-empty],[data-meme-pure]")) list.push(el);
         }
         const revived = [];
         for (const el of list) {
-          if (!el.querySelector("img[data-meme-img],[data-meme-hidden]")) {
+          if (el.dataset.memePure === "1") {
+            const entry = pureNodeByParent.get(el);
+            const intact = Boolean(entry && entry.node && entry.node.parentElement === el && (entry.node.nodeValue || "") === entry.rawText);
+            if (!intact) {
+              pureNodeByParent.delete(el);
+              delete el.dataset.memePure;
+              if (el.dataset.memeDecorated) revived.push(el);
+              delete el.dataset.memeDecorated;
+            }
+          } else if (!el.querySelector("img[data-meme-img],[data-meme-hidden]")) {
             if (el.dataset.memeDecorated) revived.push(el);
             delete el.dataset.memeDecorated;
           }
-          if (el.dataset.memeEmpty && textWithoutGhosts(el).trim()) {
+          if (el.dataset.memeEmpty && hasVisibleContent(el, pureNodeByParent)) {
             delete el.dataset.memeEmpty;
             el.style.display = "";
           }
         }
         return revived;
       };
+      const mountImgsAndHideEmpty = (parent, row, imgs) => {
+        if (!row || imgs.length === 0) return;
+        const kind = row.getAttribute("data-chat-flow-kind");
+        if (kind === "user" || kind === "steering") {
+          for (const img of imgs) img.style.marginLeft = "auto";
+        }
+        let anchor = row.querySelector('[data-slot="conversation.chat.node"]');
+        while (anchor && anchor.parentElement && anchor.parentElement !== row) anchor = anchor.parentElement;
+        if (!anchor || anchor === row) anchor = row.firstChild;
+        for (const img of imgs) row.insertBefore(img, anchor);
+        if (getMemeLayoutMode() === "stacked") row.setAttribute("data-meme-layout", "stacked");
+        let el = parent;
+        while (el && el !== row) {
+          if (!hasVisibleContent(el, pureNodeByParent)) {
+            el.style.display = "none";
+            el.dataset.memeEmpty = "1";
+          }
+          el = el.parentElement;
+        }
+      };
       const decorateMemeNodes = (nodes, forceDedupe) => {
         let decoratedAny = false;
+        let hadUnresolvedMiss = false;
         const affectedRows = /* @__PURE__ */ new Set();
         for (const node of nodes) {
           const parent = node.parentElement;
           if (!parent || parent.dataset.memeDecorated) continue;
+          if (parent.closest && parent.closest('[data-streaming="true"]')) continue;
           const text = node.nodeValue || "";
           MEME_TEXT_RE.lastIndex = 0;
           const matches = [];
@@ -1454,61 +1607,109 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
             loadMemeIndex();
             continue;
           }
-          parent.dataset.memeDecorated = "1";
-          decoratedAny = true;
-          const frag = document.createDocumentFragment();
-          const imgs = [];
-          let last = 0;
-          for (const hit of matches) {
-            if (hit.index > last) frag.appendChild(document.createTextNode(text.slice(last, hit.index)));
-            const src = hit[2] || findMemeUrl(hit[1]);
-            if (src) {
-              const img = document.createElement("img");
-              img.src = src;
-              img.alt = hit[0].slice(0, 60);
-              img.title = hit[0].slice(0, 60);
-              img.dataset.memeImg = foldCaption(hit[1]);
-              img.style.cssText = "max-width:180px;max-height:180px;border-radius:12px;display:block;margin:8px 0";
-              img.loading = "lazy";
-              img.decoding = "async";
-              frag.appendChild(img);
-              frag.appendChild(ghostFor(hit[0]));
-              imgs.push(img);
-            } else {
-              const at = hit[0].indexOf("]") - hit[1].length;
-              frag.appendChild(ghostFor(hit[0].slice(0, at)));
-              frag.appendChild(document.createTextNode(hit[1]));
-              frag.appendChild(ghostFor(hit[0].slice(at + hit[1].length)));
-            }
-            last = hit.index + hit[0].length;
-          }
-          if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-          parent.replaceChild(frag, node);
+          const resolvedHits = matches.map((hit) => ({
+            hit,
+            src: hit[2] || findMemeUrl(hit[1])
+          }));
+          const allMatched = resolvedHits.every((r) => Boolean(r.src));
+          const hasLookupMiss = resolvedHits.some((r) => !r.hit[2] && !r.src);
           const row = parent.closest("[data-time-hover-root],[data-chat-flow-key]");
           if (row) affectedRows.add(row);
           else affectedRows.add(parent);
-          if (row && imgs.length > 0) {
-            const kind = row.getAttribute("data-chat-flow-kind");
-            if (kind === "user" || kind === "steering") {
-              for (const img of imgs) img.style.marginLeft = "auto";
-            }
-            let anchor = row.querySelector('[data-slot="conversation.chat.node"]');
-            while (anchor && anchor.parentElement && anchor.parentElement !== row) anchor = anchor.parentElement;
-            if (!anchor || anchor === row) anchor = row.firstChild;
-            for (const img of imgs) row.insertBefore(img, anchor);
-            if (getMemeLayoutMode() === "stacked") row.setAttribute("data-meme-layout", "stacked");
-            let el = parent;
-            while (el && el !== row) {
-              if (!textWithoutGhosts(el).trim()) {
-                el.style.display = "none";
-                el.dataset.memeEmpty = "1";
+          if (typeof parent.insertBefore !== "function" && typeof parent.replaceChild === "function") {
+            parent.dataset.memeDecorated = "1";
+            decoratedAny = true;
+            const frag = document.createDocumentFragment();
+            const imgs2 = [];
+            let last = 0;
+            for (const { hit, src } of resolvedHits) {
+              if (hit.index > last) frag.appendChild(document.createTextNode(text.slice(last, hit.index)));
+              if (src) {
+                const img = createMemeImgElement(src, hit);
+                frag.appendChild(img);
+                frag.appendChild(ghostFor(hit[0]));
+                imgs2.push(img);
+              } else {
+                const at = hit[0].indexOf("]") - hit[1].length;
+                frag.appendChild(ghostFor(hit[0].slice(0, at)));
+                frag.appendChild(document.createTextNode(hit[1]));
+                frag.appendChild(ghostFor(hit[0].slice(at + hit[1].length)));
               }
-              el = el.parentElement;
+              last = hit.index + hit[0].length;
+            }
+            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+            parent.replaceChild(frag, node);
+            mountImgsAndHideEmpty(parent, row, imgs2);
+            continue;
+          }
+          const nonMemeText = stripMatches(text, matches);
+          const isPureMemeNode = allMatched && !nonMemeText.trim() && row && parent !== row && !hasVisibleContent(parent, pureNodeByParent, node);
+          if (isPureMemeNode) {
+            parent.dataset.memeDecorated = "1";
+            parent.dataset.memePure = "1";
+            pureNodeByParent.set(parent, { node, rawText: text });
+            decoratedAny = true;
+            const imgs2 = resolvedHits.map(({ hit, src }) => createMemeImgElement(src, hit));
+            mountImgsAndHideEmpty(parent, row, imgs2);
+            continue;
+          }
+          parent.dataset.memeDecorated = "1";
+          decoratedAny = true;
+          const prefix = text.slice(0, matches[0].index);
+          const generated = [];
+          const imgs = [];
+          const meta = {
+            parent,
+            expectedValue: prefix,
+            originalText: text,
+            generated,
+            hasMiss: hasLookupMiss
+          };
+          decoratedNodeMeta.set(node, meta);
+          if (node.nodeValue !== prefix) node.nodeValue = prefix;
+          const insertAnchor = nextSiblingOf(node);
+          const insertSibling = (el) => {
+            parent.insertBefore(el, insertAnchor);
+            generated.push(el);
+          };
+          for (let i = 0; i < resolvedHits.length; i++) {
+            const { hit, src } = resolvedHits[i];
+            if (src) {
+              const img = createMemeImgElement(src, hit);
+              imgs.push(img);
+              if (!row) insertSibling(img);
+              insertSibling(ghostFor(hit[0]));
+            } else {
+              const at = hit[0].indexOf("]") - hit[1].length;
+              insertSibling(ghostFor(hit[0].slice(0, at)));
+              insertSibling(tailSpanFor(hit[1]));
+              insertSibling(ghostFor(hit[0].slice(at + hit[1].length)));
+            }
+            const segStart = hit.index + hit[0].length;
+            const segEnd = i + 1 < resolvedHits.length ? resolvedHits[i + 1].hit.index : text.length;
+            if (segEnd > segStart) {
+              insertSibling(tailSpanFor(text.slice(segStart, segEnd)));
             }
           }
+          if (hasLookupMiss) {
+            hadUnresolvedMiss = true;
+            if (missedNodes.size >= MISSED_NODES_CAP) {
+              const first = missedNodes.values().next().value;
+              if (first) missedNodes.delete(first);
+            }
+            missedNodes.add(node);
+          }
+          mountImgsAndHideEmpty(parent, row, imgs);
         }
         if (forceDedupe) dedupeMemeImages(null);
         else if (decoratedAny) dedupeMemeImages(affectedRows);
+        if (hadUnresolvedMiss && memeIndex && !memeIndexLoading) {
+          const now = Date.now();
+          if (now - lastMissRefreshAt >= MISS_REFRESH_COOLDOWN) {
+            lastMissRefreshAt = now;
+            refreshMemeIndex();
+          }
+        }
         return decoratedAny;
       };
       const decorateMemeText = () => {
@@ -1540,21 +1741,35 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         let n;
         while (n = walker.nextNode()) out.push(n);
       };
-      const unhideStale = (start) => {
-        for (let el = start; el; el = el.parentElement) {
-          if (el.dataset && el.dataset.memeEmpty && textWithoutGhosts(el).trim()) {
-            delete el.dataset.memeEmpty;
-            el.style.display = "";
-          }
-          if (el.matches && el.matches("[data-time-hover-root],[data-chat-flow-key]")) return;
-        }
-      };
       const decorateMemeIncremental = (records) => {
         const candidates = [];
         for (const record of records) {
+          if (record.type === "attributes") {
+            const target2 = record.target;
+            if (target2 && target2.nodeType === MEME_NODE_ELEMENT && target2.getAttribute("data-streaming") !== "true") {
+              collectMemeTextNodes(target2, candidates);
+              unhideStale(target2);
+            }
+            continue;
+          }
           if (record.type === "characterData") {
-            collectMemeTextNodes(record.target, candidates);
-            unhideStale(record.target.parentElement || record.target);
+            const target2 = record.target;
+            if (target2 && target2.nodeType === MEME_NODE_TEXT) {
+              const meta = decoratedNodeMeta.get(target2);
+              if (meta) {
+                if ((target2.nodeValue || "") === meta.expectedValue) continue;
+                resetDecoratedNode(target2, false);
+              } else {
+                const p = target2.parentElement;
+                const pure = p && p.dataset && p.dataset.memePure === "1" ? pureNodeByParent.get(p) : null;
+                if (pure && pure.node === target2) {
+                  if ((target2.nodeValue || "") === pure.rawText) continue;
+                  resetDecoratedNode(target2, false);
+                }
+              }
+              collectMemeTextNodes(target2, candidates);
+              unhideStale(target2.parentElement || target2);
+            }
             continue;
           }
           if (record.type !== "childList") continue;
@@ -1568,7 +1783,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           }
           for (const removed of record.removedNodes) {
             if (removed.nodeType !== MEME_NODE_ELEMENT) continue;
-            const ours = typeof removed.matches === "function" && removed.matches("img[data-meme-img],[data-meme-hidden]");
+            const ours = typeof removed.matches === "function" && removed.matches("img[data-meme-img],[data-meme-hidden],[data-meme-tail]");
             if (!ours) return false;
           }
         }
@@ -1617,14 +1832,20 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       const observer = new MutationObserver((records) => {
         let relevant = 0;
         for (const record of records) {
-          if (record.type === "characterData" || record.addedNodes.length || record.removedNodes.length) {
+          if (record.type === "characterData" || record.type === "attributes" || record.addedNodes && record.addedNodes.length || record.removedNodes && record.removedNodes.length) {
             pendingRecords.push(record);
             relevant++;
           }
         }
         if (relevant > 0) scheduleScan();
       });
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["data-streaming"]
+      });
       runScan();
       ctx.effect(() => () => {
         observer.disconnect();
