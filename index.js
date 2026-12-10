@@ -111,9 +111,10 @@ export function apply(ctx, config = {}) {
     return s.packId || (packs.find((p) => resolve(p.path) === resolve(activeStore.root)) || {}).id || ''
   }
   const enabledIds = () => enabledPackIds(settingsStore.read(), listAllPacks(false), activePackId())
-  const enablePack = (id, enabledBefore) => {
+  const enablePack = (id, enabledBefore = []) => {
+    const before = Array.isArray(enabledBefore) ? enabledBefore : []
     const current = enabledPackIds(settingsStore.read(), listAllPacks(false), id)
-    settingsStore.write({ enabledPacks: [...new Set([...enabledBefore, ...current, id])] })
+    settingsStore.write({ enabledPacks: [...new Set([...before, ...current, id])] })
   }
 
   const userPack = createUserPackManager({
@@ -309,7 +310,9 @@ export function apply(ctx, config = {}) {
     sampler, channels, settingsStore, packsDirNow, urlPrefix, recentCaptionUrls, exposureTracker, resolveAgentRouteContext,
   })
   registerLearnMemeTool(ctx, {
-    registry, activeStore, ensureUserPack: userPack.ensureUserPack, recognizeSelection, getAdminDb,
+    registry, activeStore, ensureUserPack: userPack.ensureUserPack, isVolatileRoot: userPack.isVolatileRoot,
+    settingsStore, packsDirNow, listAllPacks: () => listAllPacks(false), enablePack,
+    recognizeSelection, getAdminDb, recentCaptionUrls,
     allowPrivateHosts: config && config.allowPrivateRemote === true ? true : undefined,
   })
   registerMaintainTools(ctx, { registry, activeStore, listAllPacks: () => listAllPacks(false), enabledIds, activePackId, resolveAgentRouteContext })
