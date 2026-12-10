@@ -111,8 +111,8 @@ export function apply(ctx, config = {}) {
     return s.packId || (packs.find((p) => resolve(p.path) === resolve(activeStore.root)) || {}).id || ''
   }
   const enabledIds = () => enabledPackIds(settingsStore.read(), listAllPacks(false), activePackId())
-  const enablePack = (id, enabledBefore = []) => {
-    const before = Array.isArray(enabledBefore) ? enabledBefore : []
+  const enablePack = (id, enabledBefore) => {
+    const before = Array.isArray(enabledBefore) ? enabledBefore : enabledIds()
     const current = enabledPackIds(settingsStore.read(), listAllPacks(false), id)
     settingsStore.write({ enabledPacks: [...new Set([...before, ...current, id])] })
   }
@@ -311,7 +311,8 @@ export function apply(ctx, config = {}) {
   })
   registerLearnMemeTool(ctx, {
     registry, activeStore, ensureUserPack: userPack.ensureUserPack, isVolatileRoot: userPack.isVolatileRoot,
-    settingsStore, packsDirNow, listAllPacks: () => listAllPacks(false), enablePack,
+    settingsStore, packsDirNow, activePackId, listAllPacks: () => listAllPacks(false), enablePack,
+    blockedDirs: [dataDir], embeddingManager,
     recognizeSelection, getAdminDb, recentCaptionUrls,
     allowPrivateHosts: config && config.allowPrivateRemote === true ? true : undefined,
   })

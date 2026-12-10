@@ -11,15 +11,25 @@
  * - 写入完成后显式 `registry.invalidate(...)` 并按需刷新 `activeStore`。
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  constants as fsConstants,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { IMAGE_EXTS, ROUTE } from '../../shared/constants.js'
 import { recognizeImageBytes } from '../media/recognize.js'
 import { IMAGE_KEY_MIME, extByMime, sniffImageMime } from '../media/sniff.js'
 import { safeFetch } from '../remote/ssrf.js'
 import { ensurePackAt } from '../storage/pack-ops.js'
-import { dshDataDir } from '../storage/paths.js'
+import { defaultPacksDir, dshDataDir, enabledPackIds } from '../storage/paths.js'
 import { openIndexWriter } from '../storage/sqlite-store.js'
 import { registerToolWhenReady } from './register.js'
 
@@ -28,11 +38,13 @@ export const USER_PACK_NAME = '我的收藏(升级不丢)'
 
 const VALID_TAG_RE = /^[a-z0-9_-]+$/
 const VALID_PACK_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i
+const VALID_NEW_PACK_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const LEARN_IMAGE_MAX = 8 * 1024 * 1024
 
 const SENSITIVE_PATH_PATTERNS = [
-  /^\/(etc|proc|sys|dev|boot)(\/|$)/i,
-  /^\/(var\/run|run\/secrets)(\/|$)/i,
+  /^\/\//,
+  /^\/(?:private\/)?(etc|proc|sys|dev|boot)(\/|$)/i,
+  /^\/(?:private\/)?(var\/run|run\/secrets)(\/|$)/i,
   /(^|\/)(\.ssh|\.gnupg|\.aws|\.kube|\.dsh)(\/|$)/i,
   /^[a-z]:\/(windows\/system32|windows\/syswow64)(\/|$)/i,
   /(^|\/)dsh-expression\.json$/i,
@@ -49,10 +61,14 @@ function isSameOrInside(targetPath, baseDir) {
 }
 
 function collectSensitiveDirs(extraBlockedDirs = []) {
+  const sysRoot = process.platform === 'win32'
+    ? String(process.env.SystemRoot || process.env.WINDIR || '').trim()
+    : ''
   const rawDirs = [
     dshDataDir(),
     join(homedir(), '.dsh'),
     join(homedir(), '.ssh'),
+    ...(sysRoot ? [join(sysRoot, 'System32'), join(sysRoot, 'SysWOW64')] : []),
     ...(Array.isArray(extraBlockedDirs) ? extraBlockedDirs : []),
   ]
   const dirs = new Set()
@@ -126,7 +142,28 @@ export function readValidatedLocalImage(rawPath, options = {}) {
     return { ok: false, message: '图片大小超限(需在 1B–8MB 之间)' }
   }
 
-  const buf = readFileSync(realPath)
+  let fd
+  let buf
+  try {
+    const openFlags = process.platform === 'win32'
+      ? fsConstants.O_RDONLY
+      : (fsConstants.O_RDONLY | (fsConstants.O_NONBLOCK || 0))
+    fd = openSync(realPath, openFlags)
+    const fst = fstatSync(fd)
+    if (!fst.isFile()) {
+      return { ok: false, message: 'filePath 必须是常规文件(拒绝目录/设备/FIFO): ' + abs }
+    }
+    if (fst.size < 1 || fst.size > LEARN_IMAGE_MAX) {
+      return { ok: false, message: '图片大小超限(需在 1B–8MB 之间)' }
+    }
+    buf = readFileSync(fd)
+  } catch {
+    return { ok: false, message: '无法读取本地图片文件: ' + abs }
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd) } catch { /* ignore */ }
+    }
+  }
   if (buf.byteLength < 1 || buf.byteLength > LEARN_IMAGE_MAX) {
     return { ok: false, message: '图片大小超限(需在 1B–8MB 之间)' }
   }
@@ -182,17 +219,32 @@ export function registerLearnMemeTool(ctx, {
   isVolatileRoot,
   settingsStore,
   packsDirNow,
+  activePackId,
   listAllPacks,
   enablePack,
+  blockedDirs,
+  embeddingManager,
   recognizeSelection,
   getAdminDb,
   recentCaptionUrls,
   allowPrivateHosts,
 }) {
+  const localBlockedDirs = Array.isArray(blockedDirs) ? blockedDirs : []
   const rememberCaptionUrl = (caption, url) => {
     if (!caption || !url || !recentCaptionUrls) return
     if (typeof recentCaptionUrls.record === 'function') recentCaptionUrls.record(caption, url)
     else if (typeof recentCaptionUrls.remember === 'function') recentCaptionUrls.remember(caption, url)
+  }
+
+  const activePackIdOf = () => {
+    if (typeof activePackId === 'function') return activePackId()
+    const s = settingsStore && typeof settingsStore.read === 'function' ? settingsStore.read() : {}
+    if (s && s.packId) return String(s.packId)
+    const packs = typeof listAllPacks === 'function' ? listAllPacks() : []
+    const hit = Array.isArray(packs) && activeStore && activeStore.root
+      ? packs.find((p) => p && p.path && resolve(p.path) === resolve(activeStore.root))
+      : null
+    return hit ? String(hit.id || '') : ''
   }
 
   const planTargetPack = (requestedPackId, packName) => {
@@ -211,7 +263,8 @@ export function registerLearnMemeTool(ctx, {
         message: 'packId 格式无效(仅允许字母/数字开头，包含字母/数字/-/_，长度 1–64)',
       }
     }
-    if (requestedPackId === USER_PACK_ID) {
+    const lowerId = requestedPackId.toLowerCase()
+    if (lowerId === USER_PACK_ID) {
       return {
         ok: true,
         packId: USER_PACK_ID,
@@ -222,12 +275,22 @@ export function registerLearnMemeTool(ctx, {
     }
 
     const existingPacks = typeof listAllPacks === 'function' ? listAllPacks() : []
-    const found = Array.isArray(existingPacks) ? existingPacks.find((p) => p && p.id === requestedPackId) : null
+    const found = Array.isArray(existingPacks)
+      ? (existingPacks.find((p) => p && p.id === requestedPackId)
+        || existingPacks.find((p) => p && typeof p.id === 'string' && p.id.toLowerCase() === lowerId))
+      : null
+    const remoteSubs = settingsStore && typeof settingsStore.read === 'function'
+      ? settingsStore.read().remoteSubs
+      : null
+    const isRemoteSubId = Array.isArray(remoteSubs)
+      && remoteSubs.some((s) => s && String(s.id || '').trim().toLowerCase() === lowerId)
+
     if (found) {
       const foundDir = found.path || found.root
       const readOnly = found.source === 'bundled'
         || found.builtin === true
         || found.source === 'remote'
+        || isRemoteSubId
         || (typeof isVolatileRoot === 'function' && foundDir && isVolatileRoot(foundDir))
       if (readOnly) {
         return {
@@ -248,13 +311,33 @@ export function registerLearnMemeTool(ctx, {
       }
     }
 
+    if (isRemoteSubId) {
+      return {
+        ok: false,
+        message: '图库「' + requestedPackId + '」是只读图库(内置或订阅/市场包),不能直接写入;请改用自定义用户图库 packId 或省略 packId 存入「我的收藏」。',
+      }
+    }
+    if (!VALID_NEW_PACK_ID_RE.test(requestedPackId)) {
+      return {
+        ok: false,
+        message: '新建图库 packId 仅允许小写字母/数字开头，包含小写字母/数字/-/_，长度 1–64',
+      }
+    }
+
     const basePacksDir = resolve(typeof packsDirNow === 'function'
       ? packsDirNow()
-      : dirname(ensureUserPack()))
+      : defaultPacksDir())
     const newDir = resolve(basePacksDir, requestedPackId)
     if (!isSameOrInside(newDir, basePacksDir) || newDir === basePacksDir) {
       return { ok: false, message: 'packId 路径非法' }
     }
+    try {
+      const realBase = realpathSync(basePacksDir)
+      const realNew = realpathSync(newDir)
+      if (!isSameOrInside(realNew, realBase) || realNew === realBase) {
+        return { ok: false, message: 'packId 路径非法' }
+      }
+    } catch { /* 目录尚未创建时忽略 */ }
     if (typeof isVolatileRoot === 'function' && isVolatileRoot(newDir)) {
       return {
         ok: false,
@@ -283,15 +366,22 @@ export function registerLearnMemeTool(ctx, {
       }
     }
     if (plan.needCreate) {
+      const enabledBefore = settingsStore && typeof settingsStore.read === 'function' && typeof listAllPacks === 'function'
+        ? enabledPackIds(settingsStore.read(), listAllPacks(), activePackIdOf())
+        : null
       ensurePackAt(plan.root, { id: plan.packId, name: plan.packName, description: '' })
       if (registry && typeof registry.invalidate === 'function') {
         registry.invalidate(plan.packId)
+        registry.invalidate(plan.root)
       }
       if (typeof enablePack === 'function') {
-        enablePack(plan.packId, [])
+        if (enabledBefore) enablePack(plan.packId, enabledBefore)
+        else enablePack(plan.packId)
       } else if (settingsStore && typeof settingsStore.read === 'function' && typeof settingsStore.write === 'function') {
         const s = settingsStore.read()
-        const cur = Array.isArray(s.enabledPacks) ? [...s.enabledPacks] : []
+        const cur = Array.isArray(s.enabledPacks)
+          ? [...s.enabledPacks]
+          : (enabledBefore ? [...enabledBefore] : [])
         if (!cur.includes(plan.packId)) {
           cur.push(plan.packId)
           settingsStore.write({ enabledPacks: cur })
@@ -344,6 +434,9 @@ export function registerLearnMemeTool(ctx, {
       let caption = String(args.caption || '').trim().slice(0, 200)
       let keywords = String(args.keywords || '').trim().slice(0, 200)
       try {
+        const targetPlan = planTargetPack(requestedPackId, packName)
+        if (!targetPlan.ok) return targetPlan
+
         let buf
         let mime
         let fileName
@@ -351,7 +444,7 @@ export function registerLearnMemeTool(ctx, {
         let refName = ''
 
         if (filePath) {
-          const loaded = readValidatedLocalImage(filePath)
+          const loaded = readValidatedLocalImage(filePath, { blockedDirs: localBlockedDirs })
           if (!loaded.ok) return loaded
           buf = loaded.buf
           mime = loaded.mime
@@ -409,9 +502,6 @@ export function registerLearnMemeTool(ctx, {
           return { ok: false, message: '图片大小超限(≤8MB)' }
         }
 
-        const targetPlan = planTargetPack(requestedPackId, packName)
-        if (!targetPlan.ok) return targetPlan
-
         let auto = false
         let animInfo = null
         if (!tag) {
@@ -462,7 +552,11 @@ export function registerLearnMemeTool(ctx, {
 
         if (registry) {
           registry.invalidate(targetPackId)
+          registry.invalidate(targetRoot)
           if (!redirected) registry.invalidate(activeStore.root)
+        }
+        if (embeddingManager && typeof embeddingManager.invalidatePackCache === 'function') {
+          embeddingManager.invalidatePackCache(targetRoot)
         }
         if (typeof activeStore.refresh === 'function') activeStore.refresh()
 

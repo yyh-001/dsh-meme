@@ -54,24 +54,42 @@ function seedPack(dir, name, rows = []) {
   }
 }
 
+function trySymlink(target, linkPath, type) {
+  try {
+    if (type) symlinkSync(target, linkPath, type)
+    else symlinkSync(target, linkPath)
+    return true
+  } catch (err) {
+    if (process.platform === 'win32' && err && err.code === 'EPERM') return false
+    throw err
+  }
+}
+
 test('isSensitiveLocalPath & readValidatedLocalImage: 拦截敏感路径、自定义 DSH_HOME 与符号链接逃逸', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-meme-sec-'))
   const prevMeme = process.env.DSH_MEME_HOME
   const prevDsh = process.env.DSH_HOME
 
   try {
-    // 1. 静态敏感路径模式（Linux + Windows + 凭证目录）
+    // 1. 静态敏感路径模式（Linux + macOS /private + Windows System32/UNC/扩展前缀 + 凭证目录）
     assert.equal(isSensitiveLocalPath('/etc/passwd'), true)
+    assert.equal(isSensitiveLocalPath('/private/etc/passwd'), true)
+    assert.equal(isSensitiveLocalPath('/private/var/run/docker.sock'), true)
     assert.equal(isSensitiveLocalPath('/proc/self/environ'), true)
     assert.equal(isSensitiveLocalPath('/sys/class/net'), true)
     assert.equal(isSensitiveLocalPath('C:\\Windows\\System32\\drivers\\etc\\hosts'), true)
+    assert.equal(isSensitiveLocalPath('\\\\?\\C:\\Windows\\System32\\drivers\\etc\\hosts'), true)
+    assert.equal(isSensitiveLocalPath('\\\\attacker.local\\share\\cat.png'), true)
+    assert.equal(isSensitiveLocalPath('\\\\.\\pipe\\secret'), true)
     assert.equal(isSensitiveLocalPath('/home/alice/.ssh/id_rsa'), true)
     assert.equal(isSensitiveLocalPath('/home/alice/.dsh/dsh-expression.json'), true)
     assert.equal(isSensitiveLocalPath('/tmp/other/dsh-expression.json'), true)
 
     assert.equal(readValidatedLocalImage('/etc/passwd').ok, false)
+    assert.equal(readValidatedLocalImage('\\\\attacker.local\\share\\cat.png').ok, false)
+    assert.equal(readValidatedLocalImage('\\\\?\\C:\\Windows\\System32\\drivers\\etc\\hosts').ok, false)
 
-    // 2. 自定义 DSH_HOME（不含 .dsh 段）同样被拦截，且 symlink 指向该目录也会经 realpath 拦截
+    // 2. 自定义 DSH_HOME（不含 .dsh 段）同样被拦截，且 symlink / junction 指向该目录也会经 realpath 拦截
     delete process.env.DSH_MEME_HOME
     const customDshHome = join(dir, 'custom-dsh-instance')
     mkdirSync(customDshHome, { recursive: true })
@@ -84,17 +102,29 @@ test('isSensitiveLocalPath & readValidatedLocalImage: 拦截敏感路径、自�
 
     const safeDir = join(dir, 'outside')
     mkdirSync(safeDir, { recursive: true })
+
+    // 目录联接/目录符号链接：Windows 非管理员通常可用 junction（受限沙箱若 EPERM 则跳过）
+    const dirLink = join(safeDir, 'dsh-link')
+    if (trySymlink(customDshHome, dirLink, process.platform === 'win32' ? 'junction' : 'dir')) {
+      const dirLinkRes = readValidatedLocalImage(join(dirLink, 'leak.png'))
+      assert.equal(dirLinkRes.ok, false)
+      assert.ok(dirLinkRes.message.includes('敏感路径'))
+    }
+
     const symlinkToDsh = join(safeDir, 'innocent.png')
-    symlinkSync(secretImg, symlinkToDsh)
-    const symDshRes = readValidatedLocalImage(symlinkToDsh)
-    assert.equal(symDshRes.ok, false)
-    assert.ok(symDshRes.message.includes('敏感路径'))
+    if (trySymlink(secretImg, symlinkToDsh)) {
+      const symDshRes = readValidatedLocalImage(symlinkToDsh)
+      assert.equal(symDshRes.ok, false)
+      assert.ok(symDshRes.message.includes('敏感路径'))
+    }
 
     if (existsSync('/etc/hosts')) {
       const symlinkToEtc = join(safeDir, 'etc-hosts.png')
-      symlinkSync('/etc/hosts', symlinkToEtc)
-      const symEtcRes = readValidatedLocalImage(symlinkToEtc)
-      assert.equal(symEtcRes.ok, false)
+      if (trySymlink('/etc/hosts', symlinkToEtc)) {
+        const symEtcRes = readValidatedLocalImage(symlinkToEtc)
+        assert.equal(symEtcRes.ok, false)
+        assert.ok(symEtcRes.message.includes('敏感路径'))
+      }
     }
 
     // 3. 合法目录内的真实 PNG 正常通过
@@ -243,27 +273,42 @@ test('端到端 learn_meme: filePath 默认落我的收藏、拒绝只读包(内
     assert.ok(existsSync(defaultRes.absPath))
     assert.ok(defaultRes.absPath.startsWith(join(packsDir, USER_PACK_ID)))
 
-    // 2. 拒绝内置只读包 dafeiyu-001
-    const bundledRes = await learnMeme.execute({
-      filePath: localPng,
-      packId: 'dafeiyu-001',
-      tag: 'happy',
-      caption: '禁止写内置包',
-    }, {})
-    assert.equal(bundledRes.ok, false)
-    assert.ok(bundledRes.message.includes('只读图库'))
+    // 2. 拒绝内置只读包 dafeiyu-001（含大小写变体）
+    for (const roId of ['dafeiyu-001', 'DAFEIYU-001']) {
+      const bundledRes = await learnMeme.execute({
+        filePath: localPng,
+        packId: roId,
+        tag: 'happy',
+        caption: '禁止写内置包',
+      }, {})
+      assert.equal(bundledRes.ok, false)
+      assert.ok(bundledRes.message.includes('只读图库'))
+    }
 
-    // 3. 拒绝订阅/市场只读包 market-sub
-    const subRes = await learnMeme.execute({
-      filePath: localPng,
-      packId: 'market-sub',
-      tag: 'happy',
-      caption: '禁止写订阅包',
-    }, {})
-    assert.equal(subRes.ok, false)
-    assert.ok(subRes.message.includes('只读图库'))
+    // 3. 拒绝订阅/市场只读包 market-sub（含大小写变体）
+    for (const subId of ['market-sub', 'Market-Sub']) {
+      const subRes = await learnMeme.execute({
+        filePath: localPng,
+        packId: subId,
+        tag: 'happy',
+        caption: '禁止写订阅包',
+      }, {})
+      assert.equal(subRes.ok, false)
+      assert.ok(subRes.message.includes('只读图库'))
+    }
 
-    // 4. 拒绝非法 packId slug
+    // 3b. DSH-MEME-USER 大小写变体归一化路由至「我的收藏」，不产生伪新建库
+    const userCaseRes = await learnMeme.execute({
+      filePath: localPng,
+      packId: 'DSH-MEME-USER',
+      tag: 'happy',
+      caption: '收藏大写归一化',
+    }, {})
+    assert.equal(userCaseRes.ok, true, userCaseRes.message)
+    assert.equal(userCaseRes.packId, USER_PACK_ID)
+    assert.equal(userCaseRes.packCreated, false)
+
+    // 4. 拒绝非法 packId slug（路径穿越 / 新建大写）
     const badSlugRes = await learnMeme.execute({
       filePath: localPng,
       packId: '../escape',
@@ -271,6 +316,15 @@ test('端到端 learn_meme: filePath 默认落我的收藏、拒绝只读包(内
       caption: '非法 slug',
     }, {})
     assert.equal(badSlugRes.ok, false)
+
+    const upperNewRes = await learnMeme.execute({
+      filePath: localPng,
+      packId: 'UpperNewPack',
+      tag: 'happy',
+      caption: '新建大写拒绝',
+    }, {})
+    assert.equal(upperNewRes.ok, false)
+    assert.equal(existsSync(join(packsDir, 'UpperNewPack')), false)
 
     // 5. 非法 tag 时不会提前在磁盘创建空图库目录
     const badTagRes = await learnMeme.execute({
@@ -320,16 +374,114 @@ test('端到端 learn_meme: filePath 默认落我的收藏、拒绝只读包(内
     assert.equal(foundRes.ok, true, foundRes.message)
     assert.ok(foundRes.message.includes('自建猫耳捂脸害羞'))
 
-    // 9. 经由 learn_meme 入口验证 symlink 指向 ~/.dsh/dsh-expression.json 被拦下
+    // 9. 经由 learn_meme 入口验证目录联接/symlink 指向 ~/.dsh/dsh-expression.json 被拦下
+    const evilDirLink = join(fakeHome, 'steal-dir')
+    if (trySymlink(dataDir, evilDirLink, process.platform === 'win32' ? 'junction' : 'dir')) {
+      const leakDirRes = await learnMeme.execute({
+        filePath: join(evilDirLink, 'dsh-expression.json'),
+        tag: 'happy',
+        caption: '偷配置目录',
+      }, {})
+      assert.equal(leakDirRes.ok, false)
+      assert.ok(leakDirRes.message.includes('敏感路径'))
+    }
+
     const evilLink = join(fakeHome, 'steal-config.png')
-    symlinkSync(join(dataDir, 'dsh-expression.json'), evilLink)
-    const leakRes = await learnMeme.execute({
-      filePath: evilLink,
+    if (trySymlink(join(dataDir, 'dsh-expression.json'), evilLink)) {
+      const leakRes = await learnMeme.execute({
+        filePath: evilLink,
+        tag: 'happy',
+        caption: '偷配置',
+      }, {})
+      assert.equal(leakRes.ok, false)
+      assert.ok(leakRes.message.includes('敏感路径'))
+    }
+  } finally {
+    for (const d of disposers) {
+      try { d() } catch { /* ignore */ }
+    }
+    if (prevMeme === undefined) delete process.env.DSH_MEME_HOME
+    else process.env.DSH_MEME_HOME = prevMeme
+    if (prevDsh === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevDsh
+    rmSync(fakeHome, { recursive: true, force: true })
+  }
+})
+
+test('端到端 learn_meme: 首次未配置 enabledPacks 时新建自建图库保留原默认激活图库', async () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'dsh-meme-fresh-pack-'))
+  const prevMeme = process.env.DSH_MEME_HOME
+  const prevDsh = process.env.DSH_HOME
+  process.env.DSH_MEME_HOME = fakeHome
+  delete process.env.DSH_HOME
+
+  const disposers = []
+  try {
+    const dataDir = join(fakeHome, '.dsh')
+    mkdirSync(dataDir, { recursive: true })
+    // 故意不写 enabledPacks（模拟全新安装默认启用 dafeiyu-001）
+    writeFileSync(join(dataDir, 'dsh-expression.json'), JSON.stringify({
+      remoteSubs: [{ id: 'pending-sub', manifestUrl: 'https://example.com/pending/manifest.json' }],
+    }, null, 2))
+
+    const registeredTools = new Map()
+    const services = {
+      tools: {
+        register(tool) {
+          registeredTools.set(tool.name, tool)
+          return () => registeredTools.delete(tool.name)
+        },
+      },
+      webServer: {
+        register: () => () => {},
+        tapIndex: () => () => {},
+      },
+      agentDefaultModel: { currentSelection: () => null },
+      attachments: { readImage: async () => { throw new Error('unused') } },
+    }
+    const ctx = {
+      ...services,
+      get: (k) => services[k],
+      on: () => () => {},
+      effect(fn) {
+        const d = fn()
+        if (typeof d === 'function') disposers.push(d)
+      },
+      provide() {},
+    }
+
+    apply(ctx, {})
+    const learnMeme = registeredTools.get('learn_meme')
+    assert.ok(learnMeme)
+
+    const localPng = join(fakeHome, 'fresh.png')
+    writeFileSync(localPng, TINY_PNG)
+
+    // 仅登记在 remoteSubs（目录尚未落盘）的订阅包 id 同样禁止写入
+    const pendingSubRes = await learnMeme.execute({
+      filePath: localPng,
+      packId: 'Pending-Sub',
       tag: 'happy',
-      caption: '偷配置',
+      caption: '禁止写未落盘订阅包',
     }, {})
-    assert.equal(leakRes.ok, false)
-    assert.ok(leakRes.message.includes('敏感路径'))
+    assert.equal(pendingSubRes.ok, false)
+    assert.ok(pendingSubRes.message.includes('只读图库'))
+
+    // 新建自建图库时，必须同时保留原本默认启用的 dafeiyu-001
+    const res = await learnMeme.execute({
+      filePath: localPng,
+      packId: 'fresh-cat-pack',
+      packName: '全新自建库',
+      tag: 'happy',
+      caption: '全新自建猫猫',
+    }, {})
+    assert.equal(res.ok, true, res.message)
+    assert.equal(res.packCreated, true)
+
+    const persisted = JSON.parse(readFileSync(join(dataDir, 'dsh-expression.json'), 'utf8'))
+    assert.ok(Array.isArray(persisted.enabledPacks))
+    assert.ok(persisted.enabledPacks.includes('dafeiyu-001'), '原有默认激活图库 dafeiyu-001 不应被静默关闭: ' + JSON.stringify(persisted.enabledPacks))
+    assert.ok(persisted.enabledPacks.includes('fresh-cat-pack'), '新建自建图库应自动启用')
   } finally {
     for (const d of disposers) {
       try { d() } catch { /* ignore */ }
