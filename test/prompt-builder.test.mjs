@@ -186,6 +186,7 @@ test('buildCompanionSection:含必填 order=10200 且无损 JSON 往返,关闭�
   const sec = buildCompanionSection({ sendMode: 'auto', sendGear: 'auto', channel: null })
   assert.equal(sec.name, COMPANION_SECTION_NAME)
   assert.equal(sec.order, 10200)
+  assert.equal(sec.interpolate, false)
   assert.equal(sec.text, DEFAULT_COMPANION_PROMPT)
   assert.deepEqual(JSON.parse(JSON.stringify(sec)), sec)
 })

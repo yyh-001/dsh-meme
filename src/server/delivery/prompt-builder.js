@@ -172,14 +172,18 @@ export function buildCompanionPrompt({
 }
 
 /**
- * 构建可直接 push 到 `system-prompt/assemble` 的 section（含必填 `order: 10200`）。
+ * 构建可直接 push 到 `system-prompt/assemble` 的 section（含必填 `order: 10200` 与 `interpolate: false`）。
  * `promptEnabled === false` 时返回 null。
+ *
+ * 设 `interpolate: false` 以兼容 DSH 0.3.0-rc.1 起对 `{{variable}}` 的严格插值校验，
+ * 避免用户在自定义陪伴提示词中写入 `{{user}}` 等字面量占位符时触发未知变量抛错（issue #94）。
  */
 export function buildCompanionSection(options = {}) {
   if (options.promptEnabled === false) return null
   return {
     name: COMPANION_SECTION_NAME,
     order: COMPANION_SECTION_ORDER,
+    interpolate: false,
     text: buildCompanionPrompt(options),
   }
 }

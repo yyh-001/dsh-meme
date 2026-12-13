@@ -98,3 +98,17 @@ test('issue #78:promptEnabled=false 不注入(规避开关仍有效)', async () 
   setSettings({ promptEnabled: false })
   assert.equal(await companionOf(makeSession(UUID)), undefined)
 })
+
+test('issue #94:兼容 DSH 0.3.0-rc.1 的 interpolate=false 与顶层 context.session', async () => {
+  setSettings({ companionPrompt: '和 {{user}} 聊天时像朋友一样自然斗图' })
+  const imSession = makeSession('weixin-' + UUID)
+  // DSH 0.3.0-rc.1 AssembleContext 直接提供 context.session（不一定带 context.agent）
+  const out = await assemble({}, { session: imSession }, async () => ({ sections: [], contexts: [], variables: {} }))
+  const section = out.sections.find((s) => s.name === 'dsh-expression:companion')
+  assert.ok(section, '应注入陪伴段')
+  assert.equal(section.order, 10200)
+  assert.equal(section.interpolate, false, '必须禁用变量插值，避免自定义提示词里的 {{...}} 触发宿主抛错')
+  assert.match(section.text, /\{\{user\}\}/, '应保留自定义提示词原文')
+  assert.match(section.text, /dsh_im_return_file/, '仅传 context.session 时也应正确识别 IM 渠道')
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), out, '整份组装结果必须无损 JSON 往返')
+})

@@ -143,14 +143,15 @@ export function apply(ctx, config = {}) {
     return { provider, model }
   }
 
-  const captureAgentRoute = (agent, assembledVars = null) => {
+  const captureAgentRoute = (agent, assembledVars = null, sessionOverride = null) => {
     const fromVars = pickRoutePair(assembledVars)
     const cached = agent && typeof agent === 'object' ? agentRoutes.get(agent) : null
+    const session = (agent && agent.session) || sessionOverride || null
     let fromHeader = { provider: '', model: '' }
     try {
-      const header = agent && agent.session && typeof agent.session.requestHeader === 'function'
-        ? agent.session.requestHeader()
-        : (agent && agent.session && agent.session.header)
+      const header = session && typeof session.requestHeader === 'function'
+        ? session.requestHeader()
+        : (session && session.header)
       fromHeader = pickRoutePair(header && header.config ? header.config : header)
     } catch { /* ignore */ }
     const fromOptions = pickRoutePair(agent && agent.options)
@@ -167,7 +168,8 @@ export function apply(ctx, config = {}) {
 
   const resolveAgentRouteContext = (execOrContext, assembledVars = null) => {
     const agent = execOrContext && execOrContext.agent ? execOrContext.agent : null
-    const routeContext = captureAgentRoute(agent, assembledVars)
+    const session = (agent && agent.session) || (execOrContext && execOrContext.session) || null
+    const routeContext = captureAgentRoute(agent, assembledVars, session)
     const s = settingsStore.read()
     const packs = listAllPacks(false)
     const globalEnabled = enabledPackIds(s, packs, activePackId())
@@ -220,7 +222,7 @@ export function apply(ctx, config = {}) {
       promptEnabled: s.promptEnabled !== false,
       sendMode: normalizeSendMode(s.sendMode),
       sendGear: resolveSendGear(s),
-      channel: channels.imChannelOf(context?.agent?.session),
+      channel: channels.imChannelOf(context?.agent?.session ?? context?.session),
       remoteRender: channels.remoteRenderLikely(),
       customPrompt: binding.companionPrompt || s.companionPrompt || '',
       deliveryOf: channels.deliveryOf,
