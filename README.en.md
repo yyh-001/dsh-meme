@@ -56,6 +56,8 @@ Requires **Node.js ≥ 22.13.0**.
 
 Once installed, 😊 appears beside the composer in any conversation. The old package name `dsh-expression` is deprecated; its internal plugin ID is retained for compatibility.
 
+> **Upgrading from old versions**: if the profile still contains the legacy `dsh-expression` package (e.g. `0.1.27`) or an old `dsh-meme` (`< 0.1.86`), uninstall them before installing the latest `dsh-meme`. Those packages inject prompt sections without `order`; on DSH `0.3.0-rc.x` they make every turn fail with `session event "system/message" carries non-JSON-serializable data`. The latest `dsh-meme` also repairs/deduplicates sections left by old packages during assembly, but the legacy package is unmaintained and should be removed.
+
 ## Screenshots
 
 <p align="center">

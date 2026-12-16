@@ -16,6 +16,43 @@ export const COMPANION_SECTION_NAME = 'dsh-expression:companion'
  */
 export const COMPANION_SECTION_ORDER = 10200
 
+/**
+ * 旧版插件在 `system-prompt/assemble` 里直接 push section 时常漏写 `order`
+ * （例如 dsh-expression@0.1.27、dsh-meme@0.1.52）。宿主把 section 明细写进
+ * `system/message.source.sections` 后，`order: undefined` 会被无损 JSON 校验拒绝，
+ * 导致整轮对话失败。这里给这类遗留 section 一个位于宿主内置末段(10100)与
+ * 陪伴段(10200)之间的安全位置，保证它们仍能入模而不是连坐整个会话。
+ */
+export const LEGACY_SECTION_FALLBACK_ORDER = 10150
+
+/**
+ * 清理 waterfall 中其它插件（尤其是同装的旧 dsh-expression）留下的 section：
+ * - 删除同名 `dsh-expression:companion`：旧包/重复实例的段由本插件当前设置生成的段统一替换；
+ * - 缺失或非法（非有限数字）的 `order` 补成 `LEGACY_SECTION_FALLBACK_ORDER`；
+ * - 去掉值为 `undefined` 的自有属性，避免宿主无损 JSON 快照再次拒收；
+ * - 同名 section 后者覆盖前者（与 Cordis 后注册优先的语义一致）；
+ * - 丢弃没有合法 name/text 的损坏项，避免宿主后续排序/trim 时抛错。
+ *
+ * 返回新数组，不修改调用方传入的数组与对象。
+ */
+export function sanitizeAssembledSections(sections) {
+  if (!Array.isArray(sections)) return []
+  const byName = new Map()
+  for (const section of sections) {
+    if (!section || typeof section !== 'object') continue
+    const { name, text } = section
+    if (typeof name !== 'string' || name.length === 0 || typeof text !== 'string') continue
+    if (name === COMPANION_SECTION_NAME) continue
+    const normalized = {}
+    for (const [key, value] of Object.entries(section)) {
+      if (value !== undefined) normalized[key] = value
+    }
+    normalized.order = Number.isFinite(section.order) ? section.order : LEGACY_SECTION_FALLBACK_ORDER
+    byName.set(name, normalized)
+  }
+  return [...byName.values()]
+}
+
 /** 非 Web / QQ 机器人渠道通用防泄露规则（issue #86）：防止模型在已发图后又把 `[表情: ...]` 抄进 QQ 正文。 */
 export const NON_WEB_MARKER_GUARD =
   'QQ 机器人或其他非 Web 渠道(工具表里有 qqbot_send_file,或当前渠道另有发图/富媒体规则如 present / [MEDIA:image|...]):严禁在回复正文写 [表情: ...] 标记(非 Web 渠道不会渲染该标记,只会原样露出描述文字),把候选 absPath 原样传给对应发图工具(如 qqbot_send_file 的 file_path)或按渠道富媒体格式发出,正文只写普通文字'

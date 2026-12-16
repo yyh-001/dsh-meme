@@ -56,6 +56,8 @@
 
 装好后打开任意会话，输入框旁会出现 😊。旧包名 `dsh-expression` 已弃用，内部插件 ID 保留兼容。
 
+> **从旧版升级**：如果 profile 里还同时装着旧包 `dsh-expression`（如 `0.1.27`）或旧版 `dsh-meme`（`< 0.1.86`），请先卸载它们再安装最新版 `dsh-meme`。旧包会注入缺少 `order` 的提示词段；在 DSH `0.3.0-rc.x` 上，这类段会让每轮对话报 `session event "system/message" carries non-JSON-serializable data`。新版 `dsh-meme` 也会在组装时修复/去重旧包留下的段，但旧包本身已停止维护，建议彻底移除。
+
 ## 效果预览
 
 <p align="center">

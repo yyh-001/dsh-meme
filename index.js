@@ -19,7 +19,7 @@ import {
 import { resolvePackBinding } from './src/server/config/pack-bindings.js'
 import { SettingsStore, normalizeSendMode, resolveSendGear } from './src/server/config/settings-store.js'
 import { createChannelDetector } from './src/server/delivery/channel.js'
-import { buildCompanionSection } from './src/server/delivery/prompt-builder.js'
+import { buildCompanionSection, sanitizeAssembledSections } from './src/server/delivery/prompt-builder.js'
 import { loadSharp } from './src/server/delivery/qq-resize.js'
 import { createPackPayload, registerApiRoute } from './src/server/http/api-router.js'
 import { registerExportRoute } from './src/server/http/export-route.js'
@@ -216,6 +216,10 @@ export function apply(ctx, config = {}) {
 
   ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
     const assembled = await next()
+    // 本 hook 以 prepend 注册在最外层：next() 返回时已包含其它插件 push 的 section。
+    // 旧版 dsh-expression/dsh-meme 会留下缺 order 的同名段；先修复/去重再追加当前段，
+    // 否则宿主写 system/message 时会因 undefined 无法无损 JSON 序列化而整轮失败。
+    const sections = sanitizeAssembledSections(assembled && assembled.sections)
     const s = settingsStore.read()
     const binding = resolveAgentRouteContext(context, assembled && assembled.variables)
     const section = buildCompanionSection({
@@ -227,7 +231,8 @@ export function apply(ctx, config = {}) {
       customPrompt: binding.companionPrompt || s.companionPrompt || '',
       deliveryOf: channels.deliveryOf,
     })
-    if (section) assembled.sections.push(section)
+    if (section) sections.push(section)
+    assembled.sections = sections
     return assembled
   }, { prepend: true })
 

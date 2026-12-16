@@ -2,6 +2,10 @@
 
 All notable changes to `dsh-meme` are documented in this file.
 
+## [0.2.1] - 2026-12-16
+
+- **兼容同装的旧版表情包插件**：旧包 `dsh-expression@0.1.27` / `dsh-meme@0.1.52` 会在 `system-prompt/assemble` 中注入缺少 `order` 的同名 section，在 DSH `0.3.0-rc.x` 上触发 `session event "system/message" carries non-JSON-serializable data`、整轮对话失败。`system-prompt/assemble` 现在会清洗其它插件留下的 section：为缺失/非有限 `order` 补安全数值、剔除 `undefined` 属性、去重，并用当前设置生成的陪伴段替换旧版同名段；即使旧包仍同装（或 `promptEnabled=false`）也不会再让会话崩溃。
+
 ## [0.2.0] - 2026-12-09
 
 A major architecture, retrieval, UI/UX, and curation milestone building on `v0.1.86` while keeping **zero third-party runtime dependencies** and strict Windows zero-file-lock compatibility.
