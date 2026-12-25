@@ -197,10 +197,38 @@ test('⑤ 点遮罩背景关闭', () => {
   e.target = imgInFlow()
   fireDoc('click', e)
   const b = box()
+  const down = evt()
+  down.target = b
+  b.fire('mousedown', down)
   const click = evt()
   click.target = b
   b.fire('click', click)
   assert.equal(b.style.display, 'none')
+  dispose()
+})
+
+test('⑤b 在图片上按下拖到遮罩上松开（click 落在遮罩上）不关闭；随后真点背景仍能关', () => {
+  const dispose = installMemeZoom(docEl)
+  const e = evt()
+  e.target = imgInFlow()
+  fireDoc('click', e)
+  const b = box()
+  const pic = b.children[0]
+  const down = evt()
+  down.target = pic
+  b.fire('mousedown', down)
+  const click = evt()
+  click.target = b // 浏览器在按下/松开的共同祖先（遮罩）上补的 click
+  b.fire('click', click)
+  assert.equal(b.style.display, 'flex', '从图片里按下拖出去松开不能关遮罩')
+
+  const down2 = evt()
+  down2.target = b
+  b.fire('mousedown', down2)
+  const click2 = evt()
+  click2.target = b
+  b.fire('click', click2)
+  assert.equal(b.style.display, 'none', '按下和松开都在背景上才关')
   dispose()
 })
 

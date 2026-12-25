@@ -17,6 +17,9 @@ export function installMemeZoom(doc) {
   let pic = null
   let badge = null
   let scale = 1
+  // 按下是否落在遮罩背景上：在图片上按下拖到背景松开时，浏览器会在共同祖先（遮罩）上补 click，
+  // 只有按下和松开都在背景上才关（和选文字拖出去不关是同一个道理）。
+  let downOnBox = false
 
   const applyScale = (next) => {
     scale = Math.min(6, Math.max(0.4, next))
@@ -58,7 +61,12 @@ export function installMemeZoom(doc) {
     tip.style.cssText = 'position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:12px;white-space:nowrap;pointer-events:none'
     box.appendChild(tip)
 
-    box.addEventListener('click', (e) => { if (e.target === box) close() })
+    box.addEventListener('mousedown', (e) => { downOnBox = e.target === box })
+    box.addEventListener('click', (e) => {
+      const startedOnBox = downOnBox
+      downOnBox = false
+      if (startedOnBox && e.target === box) close()
+    })
     box.addEventListener('wheel', (e) => {
       e.preventDefault()
       applyScale(scale * (e.deltaY < 0 ? 1.15 : 0.87))

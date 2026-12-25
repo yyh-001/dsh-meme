@@ -623,6 +623,47 @@ test('Modal 在 closeDisabled=true（提交保存中）时忽略 Escape，避免
   h.unmountAll()
 })
 
+test('Modal 遮罩：从弹窗内按下拖到遮罩上松开不关闭；按下和松开都在遮罩上才关闭', async () => {
+  const h = createUiHarness()
+  globalThis.fetch = async (url, init) => {
+    const body = init && typeof init.body === 'string' ? JSON.parse(init.body) : null
+    const reply = (data) => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) })
+    if (String(url).includes('remoteDir=1')) return reply({ ok: true, remoteDir: [] })
+    if (body && body.op === 'getMemeRoot') return reply({ ok: true, packId: 'p1', packs: [{ id: 'p1', name: '包一', count: 1, enabled: true }], remoteSubs: [] })
+    if (body && body.op === 'getRecognizeCatalog') return reply({ ok: true, providers: [], defaultSelection: null })
+    return reply({ ok: true, total: 0, tags: [], packs: [], memes: [] })
+  }
+
+  const plugin = await h.loadPlugin()
+  const slots = { registered: [], inject(_n, fn) { fn() }, register(meta, render) { this.registered.push({ meta, render }) } }
+  plugin.apply({ get: (n) => (n === 'slots' ? slots : undefined), effect: () => {} })
+  const panelSlot = slots.registered.find((r) => r.meta.name === 'settings.section' && r.meta.id === 'memes')
+  const render = () => h.evalTree(panelSlot.render({ ctx: {} }))
+
+  render()
+  await h.flush(4)
+  findButton(render(), '新建图包库').props.onClick()
+  await h.flush(2)
+  let tree = render()
+  let mask = byClass(tree, 'meme-modal-mask')[0]
+  const dialog = byClass(tree, 'meme-modal')[0]
+  assert.ok(mask && dialog, '应弹出新建图包库弹窗')
+  assert.equal(typeof mask.props.onMouseDown, 'function', '遮罩要记下按下发生在哪')
+
+  // ① 在弹窗里按下（比如拖选文字），拖到遮罩上松开：浏览器会在遮罩上补 click，不能当点外面
+  mask.props.onMouseDown({ target: dialog, currentTarget: mask })
+  mask.props.onClick({ target: mask, currentTarget: mask })
+  tree = render()
+  assert.equal(byClass(tree, 'meme-modal').length, 1, '从弹窗内按下拖到外面松开不得关闭弹窗')
+
+  // ② 按下和松开都在遮罩上：正常关闭
+  mask.props.onMouseDown({ target: mask, currentTarget: mask })
+  mask.props.onClick({ target: mask, currentTarget: mask })
+  tree = render()
+  assert.equal(byClass(tree, 'meme-modal').length, 0, '点弹窗外（按下和松开都在遮罩上）应关闭弹窗')
+  h.unmountAll()
+})
+
 // ---------- 4. 全屏看图 Lightbox：缩放百分比胶囊与键盘 +/-/0/Esc ----------
 
 test('全屏看图：缩放百分比胶囊实时更新，支持键盘 +/-/0 缩放复位，关闭时不吞键', async () => {

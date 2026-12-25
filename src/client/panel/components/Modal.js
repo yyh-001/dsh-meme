@@ -25,10 +25,20 @@ export function Modal({ title, onClose, closeDisabled = false, showCloseButton =
     }
   }, [closeDisabled])
 
-  const handleMaskClick = () => {
+  // 只有「按下和松开都在遮罩自己身上」才算点了弹窗外：
+  // 在弹窗里按下（比如选文字）拖到弹窗外松开时，浏览器会在共同祖先（遮罩）上补一个 click，
+  // 那不是点外面，不能关弹窗。
+  const maskDownRef = React.useRef(false)
+  const handleMaskMouseDown = (e) => {
+    maskDownRef.current = Boolean(e && e.target === e.currentTarget)
+  }
+  const handleMaskClick = (e) => {
+    const startedOnMask = maskDownRef.current
+    maskDownRef.current = false
+    if (!startedOnMask || !e || e.target !== e.currentTarget) return
     if (!closeDisabled && typeof onClose === 'function') onClose()
   }
-  return h('div', { className: 'meme-modal-mask', onClick: handleMaskClick },
+  return h('div', { className: 'meme-modal-mask', onMouseDown: handleMaskMouseDown, onClick: handleMaskClick },
     h('div', {
       className: 'meme-modal',
       role: 'dialog',

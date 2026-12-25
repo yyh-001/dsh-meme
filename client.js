@@ -884,6 +884,7 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
       let pic = null;
       let badge = null;
       let scale = 1;
+      let downOnBox = false;
       const applyScale = (next) => {
         scale = Math.min(6, Math.max(0.4, next));
         if (pic) pic.style.transform = "scale(" + scale + ")";
@@ -916,8 +917,13 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
         tip.textContent = "滚轮 / + - 缩放 · 0 或双击复位 · Esc 或点背景关闭";
         tip.style.cssText = "position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:12px;white-space:nowrap;pointer-events:none";
         box.appendChild(tip);
+        box.addEventListener("mousedown", (e) => {
+          downOnBox = e.target === box;
+        });
         box.addEventListener("click", (e) => {
-          if (e.target === box) close();
+          const startedOnBox = downOnBox;
+          downOnBox = false;
+          if (startedOnBox && e.target === box) close();
         });
         box.addEventListener("wheel", (e) => {
           e.preventDefault();
@@ -5051,12 +5057,19 @@ window.__ModuleLoader__.load({ id: 'dsh-meme', factory: (() => {
           }
         };
       }, [closeDisabled]);
-      const handleMaskClick = () => {
+      const maskDownRef = react_default.useRef(false);
+      const handleMaskMouseDown = (e) => {
+        maskDownRef.current = Boolean(e && e.target === e.currentTarget);
+      };
+      const handleMaskClick = (e) => {
+        const startedOnMask = maskDownRef.current;
+        maskDownRef.current = false;
+        if (!startedOnMask || !e || e.target !== e.currentTarget) return;
         if (!closeDisabled && typeof onClose === "function") onClose();
       };
       return h(
         "div",
-        { className: "meme-modal-mask", onClick: handleMaskClick },
+        { className: "meme-modal-mask", onMouseDown: handleMaskMouseDown, onClick: handleMaskClick },
         h(
           "div",
           {
